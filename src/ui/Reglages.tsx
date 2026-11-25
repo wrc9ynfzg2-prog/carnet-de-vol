@@ -1,0 +1,266 @@
+import { useEffect, useState } from 'preact/hooks';
+import { Card, Field, Toggle, HmInput, Select, go } from './kit';
+import { reglages, put, list, get, remove, clearAll } from '../store';
+import { Reglages as R, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, REGIMES, Categorie, Regime, newId, hm, dateFr } from '../model';
+import { TypeFields } from './FormVol';
+import { importerJson } from '../sauvegarde';
+import { etat, onSync, connexion, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
+
+const SECTIONS: [string, string][] = [
+  ['identite', 'Identité et licence'],
+  ['marine', 'Profil Marine (EQA / EPA)'],
+  ['types', "Types d'aéronefs"],
+  ['aeronefs', 'Aéronefs'],
+  ['terrains', 'Terrains personnels'],
+  ['reports', 'Reports des carnets papier'],
+  ['sync', 'Synchronisation iPhone / iPad'],
+  ['sauvegarde', 'Import et sauvegarde'],
+];
+
+export function Reglages({ section }: { section?: string }) {
+  if (!section)
+    return (
+      <div class="page">
+        <h1>Réglages</h1>
+        <div class="menu">{SECTIONS.map(([k, l]) => <a href={'#/reglages/' + k}>{l}<span class="chev">›</span></a>)}</div>
+        <p class="hint">Version {__APP_VERSION__}</p>
+      </div>
+    );
+  const titre = SECTIONS.find((s) => s[0] === section)?.[1] || '';
+  return (
+    <div class="page">
+      <div class="titlebar"><h1><a href="#/reglages" class="back">‹</a> {titre}</h1></div>
+      {section === 'identite' && <Identite />}
+      {section === 'marine' && <Marine />}
+      {section === 'types' && <Types />}
+      {section === 'aeronefs' && <Aeronefs />}
+      {section === 'terrains' && <Terrains />}
+      {section === 'reports' && <Reports />}
+      {section === 'sync' && <Sync />}
+      {section === 'sauvegarde' && <Sauvegarde />}
+    </div>
+  );
+}
+
+function useReglages(): [R, (p: Partial<R>) => void] {
+  const r = reglages();
+  return [r, (p) => put('reglages', { ...r, ...p })];
+}
+
+function Identite() {
+  const [r, set] = useReglages();
+  const t = (k: keyof R, l: string, type = 'text') => <Field label={l}><input type={type} value={r[k] as string} onChange={(e) => set({ [k]: (e.target as HTMLInputElement).value } as any)} /></Field>;
+  return (
+    <Card>
+      <div class="grid">
+        {t('prenom', 'Prénom')}{t('nom', 'Nom')}{t('naissance', 'Date de naissance', 'date')}{t('licence', 'Licence (type et numéro)')}{t('autorite', 'Autorité de délivrance')}
+      </div>
+      <Field label="Adresse (exigée par l'AMC)" wide><textarea rows={2} value={r.adresse} onChange={(e) => set({ adresse: (e.target as HTMLTextAreaElement).value })} /></Field>
+    </Card>
+  );
+}
+
+function Marine() {
+  const [r, set] = useReglages();
+  const p = r.profilMarine;
+  const sp = (x: Partial<R['profilMarine']>) => set({ profilMarine: { ...p, ...x } });
+  const act = (k: 'fami' | 'volGroupe' | 'pisteCourte', l: string, aide: string) => (
+    <div class="actline">
+      <Toggle value={!!p[k]} onChange={(b) => sp({ [k]: b ? new Date().toISOString().slice(0, 10) : '' } as any)} label={l} />
+      {p[k] && <input type="date" value={p[k]} onChange={(e) => sp({ [k]: (e.target as HTMLInputElement).value } as any)} />}
+      <div class="hint">{aide}</div>
+    </div>
+  );
+  return (
+    <Card>
+      <Toggle value={p.actif} onChange={(b) => sp({ actif: b })} label="Suivre les EQA / EPA de la Marine nationale" />
+      {p.actif && (
+        <>
+          <p class="hint">Profil PIL CONF. Activez une compétence à la date où vous l'obtenez : les EQA / EPA concernés démarrent à cette date.</p>
+          {act('fami', 'FAMI', 'Standardisation de jour tous les 4 mois au lieu de 3.')}
+          {act('volGroupe', 'Qualifié vol de groupe', "Active l'EPA « vol de groupe » (6 mois).")}
+          {act('pisteCourte', 'Qualifié piste courte (CS23)', "Active l'EQA « piste limitative » (4 mois).")}
+          <Toggle value={p.nuitStd} onChange={(b) => sp({ nuitStd: b })} label="Standardisation de nuit (PIL ENT / PIL OPS uniquement)" />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Types() {
+  const [sel, setSel] = useState<TypeAvion | null>(null);
+  const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
+  return (
+    <>
+      {sel && (
+        <Card title={sel.id}>
+          <TypeFields t={sel} s={(p) => setSel({ ...sel, ...p })} />
+          <div class="row"><button class="btn" onClick={() => setSel(null)}>Annuler</button><button class="btn primary" onClick={async () => { await put('types', sel); setSel(null); }}>Enregistrer</button></div>
+        </Card>
+      )}
+      <Card>
+        <p class="hint">Les variantes (TW, RG, VP, SLPC) servent à l'alerte FCL.710 ; elles ont été proposées pour les types repris, vérifiez-les.</p>
+        <table class="simple">
+          <thead><tr><th>Code</th><th>Modèle</th><th>Cat.</th><th>Moteurs</th><th>Équipage</th><th>Variantes</th><th>Régime</th></tr></thead>
+          <tbody>
+            {types.map((t) => (
+              <tr class="click" onClick={() => setSel(structuredClone(t))}>
+                <td class="b">{t.id}</td><td>{t.constructeur} {t.modele} {t.variante}</td><td>{CATEGORIES[t.categorie]}</td><td>{t.moteurs}{t.turbine ? ' turbine' : ''}</td><td>{t.equipage}</td>
+                <td>{['tw', 'rg', 'vp', 'slpc'].filter((k) => (t as any)[k]).map((k) => k.toUpperCase()).join(' ')}</td><td>{REGIMES[t.regimeDefaut]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </>
+  );
+}
+
+function Aeronefs() {
+  const a = list<Aeronef>('aeronefs').sort((x, y) => x.typeCode.localeCompare(y.typeCode) || x.id.localeCompare(y.id, 'fr', { numeric: true }));
+  const types = list<TypeAvion>('types').map((t) => t.id).sort();
+  const [n, setN] = useState({ id: '', typeCode: '', exploitant: '' });
+  return (
+    <Card>
+      <div class="row wrap">
+        <input placeholder="Immatriculation" value={n.id} onInput={(e) => setN({ ...n, id: (e.target as HTMLInputElement).value.toUpperCase() })} />
+        <Select value={n.typeCode} vide="Type" options={types} onChange={(x) => setN({ ...n, typeCode: x })} />
+        <input placeholder="Exploitant" value={n.exploitant} onInput={(e) => setN({ ...n, exploitant: (e.target as HTMLInputElement).value })} />
+        <button class="btn primary" onClick={async () => { if (n.id && n.typeCode) { await put('aeronefs', { ...n, updatedAt: 0 } as Aeronef); setN({ id: '', typeCode: '', exploitant: '' }); } }}>Ajouter</button>
+      </div>
+      <table class="simple">
+        <thead><tr><th>Immat.</th><th>Type</th><th>Exploitant</th><th /></tr></thead>
+        <tbody>{a.map((x) => <tr><td class="b">{x.id}</td><td>{x.typeCode}</td><td>{x.exploitant}</td><td><button class="link" onClick={() => confirm(`Retirer ${x.id} de la liste ? (les vols ne changent pas)`) && remove('aeronefs', x.id)}>retirer</button></td></tr>)}</tbody>
+      </table>
+    </Card>
+  );
+}
+
+function Terrains() {
+  const t = list<Terrain>('terrains').sort((a, b) => a.id.localeCompare(b.id));
+  const [n, setN] = useState({ id: '', nom: '', lat: '', lon: '', pays: 'FR' });
+  return (
+    <Card>
+      <p class="hint">Pour les terrains absents de la base mondiale (plateformes ULM, terrains privés). Coordonnées en degrés décimaux (ex. 47.2531 et -1.6105).</p>
+      <div class="grid">
+        <Field label="Code"><input value={n.id} onInput={(e) => setN({ ...n, id: (e.target as HTMLInputElement).value.toUpperCase() })} /></Field>
+        <Field label="Nom"><input value={n.nom} onInput={(e) => setN({ ...n, nom: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Latitude"><input inputMode="decimal" value={n.lat} onInput={(e) => setN({ ...n, lat: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Longitude"><input inputMode="decimal" value={n.lon} onInput={(e) => setN({ ...n, lon: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Pays"><input value={n.pays} onInput={(e) => setN({ ...n, pays: (e.target as HTMLInputElement).value.toUpperCase() })} /></Field>
+      </div>
+      <button class="btn primary" onClick={async () => { const lat = parseFloat(n.lat.replace(',', '.')), lon = parseFloat(n.lon.replace(',', '.')); if (!n.id || isNaN(lat) || isNaN(lon)) return alert('Code et coordonnées requis'); await put('terrains', { id: n.id, nom: n.nom, lat, lon, pays: n.pays, updatedAt: 0 } as Terrain); setN({ id: '', nom: '', lat: '', lon: '', pays: 'FR' }); }}>Ajouter</button>
+      <table class="simple">
+        <tbody>{t.map((x) => <tr><td class="b">{x.id}</td><td>{x.nom}</td><td>{x.lat}, {x.lon}</td><td><button class="link" onClick={() => remove('terrains', x.id)}>retirer</button></td></tr>)}</tbody>
+      </table>
+    </Card>
+  );
+}
+
+function Reports() {
+  const reps = list<Report>('reports');
+  const [e, setE] = useState<Report | null>(null);
+  const s = (p: Partial<Report>) => setE({ ...e!, ...p });
+  return (
+    <>
+      <Card actions={<button class="btn small" onClick={() => setE({ id: newId('R'), updatedAt: 0, categorie: 'avion', dateArret: '', libelle: 'Report carnet papier', total: 0, pic: 0, copi: 0, dual: 0, instr: 0, nuit: 0, ifr: 0, attJour: 0, attNuit: 0, regime: 'civil', note: '', remplace: false })}>+ Report</button>}>
+        <p class="hint">Totaux des carnets papier, ajoutés aux totaux du carnet. Quand les vols d'un carnet papier auront été saisis un par un (photocopies), cochez « remplacé » : le report ne sera plus compté.</p>
+        <ul class="alertes">
+          {reps.map((r) => (
+            <li class="click" onClick={() => setE(structuredClone(r))}>
+              <div><div class="t">{r.libelle} · {CATEGORIES[r.categorie]} {r.remplace ? '(remplacé)' : ''}</div><div class="d">Arrêté au {dateFr(r.dateArret)} · total {hm(r.total)} · PIC {hm(r.pic)} · double {hm(r.dual)} · instructeur {hm(r.instr)} · nuit {hm(r.nuit)} · IFR {hm(r.ifr)}{r.note ? ' · ' + r.note : ''}</div></div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      {e && (
+        <Card title={e.libelle}>
+          <div class="grid">
+            <Field label="Libellé"><input value={e.libelle} onInput={(x) => s({ libelle: (x.target as HTMLInputElement).value })} /></Field>
+            <Field label="Catégorie"><Select value={e.categorie} options={CATEGORIES} onChange={(c: Categorie) => s({ categorie: c })} /></Field>
+            <Field label="Régime"><Select value={e.regime} options={REGIMES} onChange={(c: Regime) => s({ regime: c })} /></Field>
+            <Field label="Arrêté au"><input type="date" value={e.dateArret} onInput={(x) => s({ dateArret: (x.target as HTMLInputElement).value })} /></Field>
+            {(['total', 'pic', 'copi', 'dual', 'instr', 'nuit', 'ifr'] as const).map((k) => <Field label={{ total: 'Total', pic: 'PIC', copi: 'Copilote', dual: 'Double', instr: 'Instructeur', nuit: 'Nuit', ifr: 'IFR' }[k]}><HmInput value={e[k]} onChange={(m) => s({ [k]: m })} /></Field>)}
+            <Field label="Atterrissages jour"><input inputMode="numeric" value={e.attJour} onInput={(x) => s({ attJour: +(x.target as HTMLInputElement).value || 0 })} /></Field>
+            <Field label="Atterrissages nuit"><input inputMode="numeric" value={e.attNuit} onInput={(x) => s({ attNuit: +(x.target as HTMLInputElement).value || 0 })} /></Field>
+          </div>
+          <Field label="Note" wide><input value={e.note} onInput={(x) => s({ note: (x.target as HTMLInputElement).value })} /></Field>
+          <Toggle value={e.remplace} onChange={(b) => s({ remplace: b })} label="Remplacé par la saisie vol par vol" />
+          <div class="row"><button class="btn" onClick={() => setE(null)}>Annuler</button><button class="btn primary" onClick={async () => { await put('reports', e); setE(null); }}>Enregistrer</button></div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Sync() {
+  const [, setS] = useState(0);
+  useEffect(() => onSync(() => setS((x) => x + 1)), []);
+  const [email, setEmail] = useState('');
+  const [mdp, setMdp] = useState('');
+  const [cfg, setCfg] = useState('');
+  const [err, setErr] = useState('');
+  if (!configFirebase())
+    return (
+      <Card title="Configurer">
+        <p>Collez le bloc <code>firebaseConfig</code> du projet Firebase (une seule fois par appareil, tant que l'app ne l'intègre pas).</p>
+        <textarea rows={8} value={cfg} onInput={(e) => setCfg((e.target as HTMLTextAreaElement).value)} placeholder="const firebaseConfig = { apiKey: ... };" />
+        {err && <div class="warn">{err}</div>}
+        <button class="btn primary" onClick={() => { try { enregistrerConfig(cfg); location.reload(); } catch (e: any) { setErr(e.message); } }}>Enregistrer</button>
+      </Card>
+    );
+  return (
+    <Card>
+      {etat.user ? (
+        <>
+          <p>Connecté : <b>{etat.user}</b></p>
+          <p>{etat.enCours ? 'Synchronisation en cours…' : etat.derniere ? `Dernière synchronisation : ${new Date(etat.derniere).toLocaleString('fr-FR')}` : 'Jamais synchronisé'} · {etat.enAttente} modification(s) en attente d'envoi</p>
+          {etat.erreur && <div class="warn">Erreur : {etat.erreur}</div>}
+          <div class="row"><button class="btn primary" onClick={() => synchroniser()}>Synchroniser maintenant</button><button class="btn" onClick={() => deconnexion()}>Se déconnecter</button></div>
+        </>
+      ) : (
+        <>
+          <p>Connectez-vous avec le même compte sur l'iPhone et l'iPad.</p>
+          <div class="grid">
+            <Field label="E-mail"><input type="email" autoComplete="username" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></Field>
+            <Field label="Mot de passe"><input type="password" autoComplete="current-password" value={mdp} onInput={(e) => setMdp((e.target as HTMLInputElement).value)} /></Field>
+          </div>
+          {err && <div class="warn">{err}</div>}
+          <button class="btn primary" onClick={async () => { setErr(''); try { await connexion(email, mdp); } catch (e: any) { setErr('Connexion impossible : ' + (e.code || e.message)); } }}>Se connecter</button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Sauvegarde() {
+  const [msg, setMsg] = useState('');
+  async function lire(e: Event) {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    setMsg('Import en cours…');
+    try {
+      const b = await importerJson(await f.text());
+      setMsg(`Import terminé : ${b.ajoutes} éléments ajoutés ou mis à jour (${Object.entries(b.parCollection).filter(([, n]) => n).map(([c, n]) => `${n} ${c}`).join(', ')}), ${b.ignores} déjà présents.`);
+    } catch (err: any) {
+      setMsg('Erreur : ' + err.message);
+    }
+  }
+  return (
+    <>
+      <Card title="Importer">
+        <p>Choisissez un fichier <b>carnet-reprise.json</b> (reprise des anciens carnets) ou une sauvegarde. Les éléments déjà présents ne sont pas dupliqués.</p>
+        <input type="file" accept=".json,application/json" onChange={lire} />
+        {msg && <p class="info">{msg}</p>}
+      </Card>
+      <Card title="Exporter">
+        <a class="btn" href="#/exports">Aller aux exports (PDF, CSV, sauvegarde)</a>
+      </Card>
+      <Card title="Effacer cet appareil">
+        <p class="hint">Efface le carnet de cet appareil uniquement (pas du serveur de synchronisation). À utiliser seulement après une sauvegarde.</p>
+        <button class="btn danger" onClick={async () => { if (confirm('Effacer toutes les données de cet appareil ?') && confirm('Vraiment ? Cette action est définitive sur cet appareil.')) { await clearAll(); go('/'); } }}>Effacer</button>
+      </Card>
+    </>
+  );
+}
+export { get };

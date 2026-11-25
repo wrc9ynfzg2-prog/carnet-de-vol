@@ -1,0 +1,317 @@
+import { useEffect, useState } from 'preact/hooks';
+import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go } from './kit';
+import { get, list, put, remove, saveWithJournal, reglages } from '../store';
+import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId } from '../model';
+import { calcNuit, searchAd, findAd, Ad } from '../aero';
+import { ACTIONS, ActionPeriodique } from '../alertes';
+
+function actionActive(a: ActionPeriodique) {
+  const d = a.activeDepuis(reglages().profilMarine);
+  return d !== null;
+}
+
+// Brouillon de nouveau vol mémorisé pour « Vol suivant »
+let modele: Partial<Vol> | null = null;
+
+export function FormVol({ id }: { id: string }) {
+  const existant = id && id !== 'nouveau' ? get<Vol>('vols', id) : undefined;
+  const [v, setV] = useState<Vol>(() => {
+    if (existant) return structuredClone(existant);
+    const n = newVol();
+    if (modele) Object.assign(n, modele);
+    modele = null;
+    // Par défaut : dernier aéronef utilisé
+    const der = list<Vol>('vols').filter((x) => x.date).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt)[0];
+    if (der && !n.immat) Object.assign(n, { immat: der.immat, typeCode: der.typeCode, categorie: der.categorie, regime: der.regime, affectation: der.affectation, dep: der.arr });
+    return n;
+  });
+  const nouveau = !existant;
+  const fnActives = (Object.keys(v.fn) as Fonction[]).filter((k) => v.fn[k] > 0);
+  const [fnMode, setFnMode] = useState<Fonction | 'split'>(() => (fnActives.length === 0 ? 'pic' : fnActives.length === 1 && v.fn[fnActives[0]] === v.total ? fnActives[0] : 'split'));
+  const [autoNuit, setAutoNuit] = useState(nouveau);
+  const [plus, setPlus] = useState(false);
+  const [nouveauType, setNouveauType] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [, setAd] = useState(0);
+  useEffect(() => {
+    const f = () => setAd((x) => x + 1);
+    window.addEventListener('aerodromes', f);
+    return () => window.removeEventListener('aerodromes', f);
+  }, []);
+
+  const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
+  const aeronefs = list<Aeronef>('aeronefs');
+  const affectations = [...new Set(list<Vol>('vols').map((x) => x.affectation).filter(Boolean))];
+  const militaire = v.regime === 'militaire' && reglages().profilMarine.actif;
+
+  function maj(p: Partial<Vol>) {
+    setV((old) => {
+      let n = { ...old, ...p };
+      // Temps total depuis les heures cale
+      if ('depTime' in p || 'arrTime' in p) {
+        const d = diffTimes(n.depTime, n.arrTime);
+        if (d) n.total = d;
+      }
+      if (('total' in p || 'depTime' in p || 'arrTime' in p) && fnMode !== 'split') n.fn = { ...emptyFn(), [fnMode]: n.total };
+      // Nuit proposée automatiquement (crépuscule civil)
+      if (autoNuit && ['date', 'dep', 'arr', 'depTime', 'arrTime'].some((k) => k in p)) {
+        const c = calcNuit(n.date, n.dep, n.depTime, n.arr, n.arrTime);
+        if (c) n = { ...n, nuit: c.nuit, decJour: c.decNuit ? 0 : 1, decNuit: c.decNuit ? 1 : 0, attJour: c.attNuit ? 0 : 1, attNuit: c.attNuit ? 1 : 0 };
+      }
+      return n;
+    });
+  }
+  function choisirImmat(im: string) {
+    im = im.toUpperCase().trim();
+    const a = get<Aeronef>('aeronefs', im);
+    const t = a ? get<TypeAvion>('types', a.typeCode) : undefined;
+    const precedent = list<Vol>('vols').filter((x) => x.immat === im && x.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+    maj(t ? { immat: im, typeCode: t.id, categorie: t.categorie, regime: precedent?.regime || t.regimeDefaut, affectation: precedent ? precedent.affectation : '' } : { immat: im });
+  }
+  function choisirType(code: string) {
+    const t = get<TypeAvion>('types', code);
+    maj(t ? { typeCode: code, categorie: t.categorie, regime: t.regimeDefaut } : { typeCode: code });
+  }
+  function setFn(m: Fonction | 'split') {
+    setFnMode(m);
+    if (m !== 'split') {
+      setV((o) => ({ ...o, fn: { ...emptyFn(), [m]: o.total }, cdb: m === 'pic' || m === 'instr' ? 'SELF' : o.cdb === 'SELF' ? '' : o.cdb }));
+    }
+  }
+  function proposerNuit() {
+    const c = calcNuit(v.date, v.dep, v.depTime, v.arr, v.arrTime);
+    if (!c) return setMsg('Calcul impossible : il faut la date, les deux terrains connus et les heures cale.');
+    setV({ ...v, nuit: c.nuit, decJour: c.decNuit ? 0 : Math.max(1, v.decJour + v.decNuit), decNuit: c.decNuit ? Math.max(1, v.decJour + v.decNuit) : 0, attJour: c.attNuit ? 0 : Math.max(1, v.attJour + v.attNuit), attNuit: c.attNuit ? Math.max(1, v.attJour + v.attNuit) : 0 });
+    setMsg(`Nuit calculée : ${hm(c.nuit, '0:00')} (crépuscule civil, trajet direct).`);
+  }
+
+  const somme = fnTotal(v);
+  const erreurs: string[] = [];
+  if (!v.date) erreurs.push('Date manquante.');
+  if (somme !== v.total) erreurs.push(`Les fonctions (${hm(somme, '0:00')}) ne font pas le temps total (${hm(v.total, '0:00')}).`);
+  if (v.nuit > v.total) erreurs.push('Le temps de nuit dépasse le temps total.');
+  if (v.ifr > v.total) erreurs.push('Le temps IFR dépasse le temps total.');
+
+  async function enregistrer(suite = false) {
+    const out: Vol = { ...v, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim() };
+    if (out.immat && out.typeCode && !get('aeronefs', out.immat)) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
+    await saveWithJournal('vols', out);
+    if (suite) {
+      modele = { date: out.date, dep: out.arr, immat: out.immat, typeCode: out.typeCode, categorie: out.categorie, regime: out.regime, affectation: out.affectation, cdb: out.cdb, depTime: '', arrTime: '' };
+      go('/vol/nouveau?' + Date.now());
+    } else history.length > 1 ? history.back() : go('/vols');
+  }
+  async function supprimer() {
+    if (!confirm('Supprimer ce vol ? (la suppression reste tracée dans le journal)')) return;
+    await remove('vols', v.id);
+    go('/vols');
+  }
+  function dupliquer() {
+    modele = { ...structuredClone(v), id: undefined as any, journal: [], source: undefined };
+    delete (modele as any).id;
+    go('/vol/nouveau?' + Date.now());
+  }
+
+  return (
+    <div class="page form">
+      <div class="titlebar">
+        <h1>{nouveau ? 'Nouveau vol' : 'Vol'}</h1>
+        <div class="actions">
+          <button class="btn" onClick={() => history.back()}>Annuler</button>
+          <button class="btn primary" onClick={() => enregistrer()}>Enregistrer</button>
+        </div>
+      </div>
+
+      <Card title="Vol">
+        <div class="grid">
+          <Field label="Date (UTC)"><input type="date" value={v.date} onInput={(e) => maj({ date: (e.target as HTMLInputElement).value })} /></Field>
+          <TerrainField label="Départ" value={v.dep} onChange={(s) => maj({ dep: s })} />
+          <Field label="Heure départ (cale, UTC)"><TimeInput value={v.depTime} onChange={(s) => maj({ depTime: s })} /></Field>
+          <TerrainField label="Arrivée" value={v.arr} onChange={(s) => maj({ arr: s })} />
+          <Field label="Heure arrivée (cale, UTC)"><TimeInput value={v.arrTime} onChange={(s) => maj({ arrTime: s })} /></Field>
+          <Field label="Temps total" hint={v.depTime && v.arrTime ? 'calculé depuis les heures' : undefined}><HmInput value={v.total} onChange={(m) => maj({ total: m })} /></Field>
+          {v.demiJournee && <Field label="Demi-journée (reprise)"><input value={v.demiJournee} onInput={(e) => maj({ demiJournee: (e.target as HTMLInputElement).value })} /></Field>}
+        </div>
+      </Card>
+
+      <Card title="Aéronef">
+        <div class="grid">
+          <Field label="Immatriculation">
+            <input list="immats" value={v.immat} autoCapitalize="characters" onChange={(e) => choisirImmat((e.target as HTMLInputElement).value)} />
+            <datalist id="immats">{aeronefs.map((a) => <option value={a.id}>{a.typeCode}</option>)}</datalist>
+          </Field>
+          <Field label="Type">
+            <select value={v.typeCode} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; if (x === '__new') { setNouveauType(true); (e.target as HTMLSelectElement).value = v.typeCode; } else choisirType(x); }}>
+              <option value="">—</option>
+              {types.map((t) => <option value={t.id}>{t.id}{t.modele && t.modele !== t.id ? ` (${t.constructeur} ${t.modele})` : ''}</option>)}
+              <option value="__new">+ Nouveau type…</option>
+            </select>
+          </Field>
+          <Field label="Catégorie"><Select value={v.categorie} options={CATEGORIES} onChange={(c: Categorie) => maj({ categorie: c })} /></Field>
+          <Field label="Régime"><Select value={v.regime} options={REGIMES} onChange={(r: Regime) => maj({ regime: r })} /></Field>
+          <Field label="Affectation / club">
+            <input list="affs" value={v.affectation} onInput={(e) => maj({ affectation: (e.target as HTMLInputElement).value })} />
+            <datalist id="affs">{affectations.map((a) => <option value={a} />)}</datalist>
+          </Field>
+        </div>
+        {nouveauType && <NouveauType onDone={(code) => { setNouveauType(false); if (code) choisirType(code); }} />}
+      </Card>
+
+      <Card title="Fonction et équipage">
+        <div class="seg">
+          {(Object.keys(FONCTIONS) as Fonction[]).map((k) => (
+            <button type="button" class={fnMode === k ? 'on' : ''} onClick={() => setFn(k)}>{FONCTIONS[k].split(' ')[0]}</button>
+          ))}
+          <button type="button" class={fnMode === 'split' ? 'on' : ''} onClick={() => setFn('split')}>Répartir</button>
+        </div>
+        {fnMode === 'split' && (
+          <div class="grid">
+            {(Object.keys(FONCTIONS) as Fonction[]).map((k) => (
+              <Field label={FONCTIONS[k]}><HmInput value={v.fn[k]} onChange={(m) => setV({ ...v, fn: { ...v.fn, [k]: m } })} /></Field>
+            ))}
+          </div>
+        )}
+        <div class="grid">
+          <Field label="Commandant de bord" hint="SELF si vous êtes CDB, sinon trigramme ou nom"><input value={v.cdb} autoCapitalize="characters" onInput={(e) => maj({ cdb: (e.target as HTMLInputElement).value })} /></Field>
+        </div>
+      </Card>
+
+      <Card title="Conditions et atterrissages">
+        <div class="grid">
+          <Field label="Nuit"><div class="row"><HmInput value={v.nuit} onChange={(m) => { setAutoNuit(false); maj({ nuit: m }); }} /><button type="button" class="btn small" onClick={proposerNuit}>Calculer</button></div></Field>
+          <Field label="IFR"><div class="row"><HmInput value={v.ifr} onChange={(m) => maj({ ifr: m })} /><button type="button" class="btn small" onClick={() => maj({ ifr: v.total })}>= total</button></div></Field>
+          <Field label="Décollages jour"><NumInput value={v.decJour} onChange={(n) => { setAutoNuit(false); maj({ decJour: n }); }} /></Field>
+          <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => { setAutoNuit(false); maj({ decNuit: n }); }} /></Field>
+          <Field label="Atterrissages jour"><NumInput value={v.attJour} onChange={(n) => { setAutoNuit(false); maj({ attJour: n }); }} /></Field>
+          <Field label="Atterrissages nuit"><NumInput value={v.attNuit} onChange={(n) => { setAutoNuit(false); maj({ attNuit: n }); }} /></Field>
+        </div>
+        {msg && <p class="hint">{msg}</p>}
+        <Approches v={v} set={(a) => maj({ approches: a })} />
+        <Toggle value={plus} onChange={setPlus} label="Champs complémentaires (FAA, planeur, remorquage)" />
+        {plus && (
+          <div class="grid">
+            <Field label="IMC réel (FAA)"><HmInput value={v.imcReel} onChange={(m) => maj({ imcReel: m })} /></Field>
+            <Field label="IMC simulé (FAA)"><HmInput value={v.imcSimule} onChange={(m) => maj({ imcSimule: m })} /></Field>
+            <Field label="Pilote de sécurité (IMC simulé)"><input value={v.pilSecurite} onInput={(e) => maj({ pilSecurite: (e.target as HTMLInputElement).value })} /></Field>
+            <Field label="Planeurs remorqués"><NumInput value={v.remorques} onChange={(n) => maj({ remorques: n })} /></Field>
+            <Field label="Mode de lancement (planeur)"><Select value={v.lancement} vide="—" options={['Remorqué', 'Treuil', 'Autonome', 'Sandow']} onChange={(s) => maj({ lancement: s })} /></Field>
+            <Field label="Lancements"><NumInput value={v.nbLancements} onChange={(n) => maj({ nbLancements: n })} /></Field>
+            <Field label="Nature du vol"><Select value={v.nature} vide="—" options={['Instruction', 'Privé', 'Contrôle', 'Mission', 'Entraînement', 'Remorquage', 'Convoyage']} onChange={(s) => maj({ nature: s })} /></Field>
+          </div>
+        )}
+      </Card>
+
+      {militaire && (
+        <Card title="EQA / EPA réalisés pendant ce vol">
+          <div class="checks">
+            {ACTIONS.filter((a) => a.nature === 'VOL' && actionActive(a)).map((a) => (
+              <Toggle value={v.actions.includes(a.id)} label={`${a.famille} · ${a.libelle}`} onChange={(b) => maj({ actions: b ? [...v.actions, a.id] : v.actions.filter((x) => x !== a.id) })} />
+            ))}
+          </div>
+        </Card>
+      )}
+
+      <Card title="Remarques et visas">
+        <textarea rows={3} value={v.remarques} placeholder="SPIC, contrôle, visa instructeur…" onInput={(e) => maj({ remarques: (e.target as HTMLTextAreaElement).value })} />
+      </Card>
+
+      {erreurs.length > 0 && <div class="warn">{erreurs.map((e) => <div>⚠ {e}</div>)}</div>}
+
+      <div class="bottomactions">
+        <button class="btn primary" onClick={() => enregistrer()}>Enregistrer</button>
+        <button class="btn" onClick={() => enregistrer(true)}>Enregistrer et vol suivant</button>
+        {!nouveau && <button class="btn" onClick={dupliquer}>Dupliquer</button>}
+        {!nouveau && <button class="btn danger" onClick={supprimer}>Supprimer</button>}
+      </div>
+
+      {!nouveau && (v.journal?.length || 0) > 0 && (
+        <Card title="Journal des modifications">
+          <ul class="journal">
+            {v.journal.map((j) => (
+              <li><span class="muted">{j.at.slice(0, 16).replace('T', ' ')} UTC</span> {j.action}{j.champ ? ` · ${j.champ} : ${j.avant || '∅'} → ${j.apres || '∅'}` : ''}{j.note ? ` · ${j.note}` : ''}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function TerrainField(p: { label: string; value: string; onChange: (s: string) => void }) {
+  const [q, setQ] = useState(p.value);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setQ(p.value), [p.value]);
+  const sugg: Ad[] = open ? searchAd(q) : [];
+  const ad = findAd(p.value);
+  return (
+    <Field label={p.label} hint={ad ? `${ad.nom} (${ad.pays})` : p.value ? 'terrain inconnu : ajoutez-le dans Réglages › Terrains pour la carte et la nuit' : undefined}>
+      <div class="ac">
+        <input value={q} autoCapitalize="characters" placeholder="OACI" onFocus={() => setOpen(true)}
+          onInput={(e) => { setQ((e.target as HTMLInputElement).value.toUpperCase()); setOpen(true); }}
+          onBlur={() => setTimeout(() => { setOpen(false); p.onChange(q.trim()); }, 150)} />
+        {sugg.length > 0 && (
+          <ul class="sugg">
+            {sugg.map((a) => <li onMouseDown={() => { setQ(a.code); p.onChange(a.code); setOpen(false); }}><b>{a.code}</b> {a.nom} <span class="muted">{a.pays}</span></li>)}
+          </ul>
+        )}
+      </div>
+    </Field>
+  );
+}
+
+function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {
+  return (
+    <div class="approches">
+      <div class="lbl">Approches aux instruments</div>
+      {v.approches.map((a, i) => (
+        <div class="row">
+          <input list="apptypes" value={a.type} placeholder="ILS, RNP, VOR…" onInput={(e) => set(v.approches.map((x, j) => (j === i ? { ...x, type: (e.target as HTMLInputElement).value } : x)))} />
+          <NumInput value={a.nb} onChange={(n) => set(v.approches.map((x, j) => (j === i ? { ...x, nb: n } : x)))} />
+          <button type="button" class="btn small" onClick={() => set(v.approches.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <datalist id="apptypes">{['ILS', 'LOC', 'RNP LNAV', 'RNP LNAV/VNAV', 'RNP LPV', 'VOR', 'NDB', 'TACAN', 'PAR', 'SRA', 'Circling', 'N-1 (moteur en panne)'].map((x) => <option value={x} />)}</datalist>
+      <button type="button" class="btn small" onClick={() => set([...v.approches, { type: '', nb: 1 }])}>+ Approche</button>
+    </div>
+  );
+}
+
+export function NouveauType({ onDone }: { onDone: (code?: string) => void }) {
+  const [t, setT] = useState<TypeAvion>({ id: '', updatedAt: 0, constructeur: '', modele: '', variante: '', categorie: 'avion', moteurs: 'SE', equipage: 'SP', turbine: false, regimeDefaut: 'civil', classe: 'SEP(T)', tw: false, rg: false, vp: false, slpc: false });
+  const s = (p: Partial<TypeAvion>) => setT({ ...t, ...p });
+  return (
+    <div class="subform">
+      <h3>Nouveau type d'aéronef</h3>
+      <TypeFields t={t} s={s} nouveau />
+      <div class="row">
+        <button class="btn" onClick={() => onDone()}>Annuler</button>
+        <button class="btn primary" onClick={async () => { if (!t.id.trim()) return; const id = t.id.trim().toUpperCase(); await put('types', { ...t, id }); onDone(id); }}>Créer</button>
+      </div>
+    </div>
+  );
+}
+export function TypeFields({ t, s, nouveau }: { t: TypeAvion; s: (p: Partial<TypeAvion>) => void; nouveau?: boolean }) {
+  return (
+    <>
+      <div class="grid">
+        {nouveau && <Field label="Code (ex. DR400)"><input value={t.id} autoCapitalize="characters" onInput={(e) => s({ id: (e.target as HTMLInputElement).value })} /></Field>}
+        <Field label="Constructeur"><input value={t.constructeur} onInput={(e) => s({ constructeur: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Modèle"><input value={t.modele} onInput={(e) => s({ modele: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Variante"><input value={t.variante} onInput={(e) => s({ variante: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Catégorie"><Select value={t.categorie} options={CATEGORIES} onChange={(c: Categorie) => s({ categorie: c })} /></Field>
+        <Field label="Moteurs"><Select value={t.moteurs} options={{ SE: 'Monomoteur (SE)', ME: 'Multimoteur (ME)' }} onChange={(c: any) => s({ moteurs: c })} /></Field>
+        <Field label="Équipage"><Select value={t.equipage} options={{ SP: 'Monopilote', MP: 'Multipilote' }} onChange={(c: any) => s({ equipage: c })} /></Field>
+        <Field label="Régime par défaut"><Select value={t.regimeDefaut} options={REGIMES} onChange={(c: Regime) => s({ regimeDefaut: c })} /></Field>
+        <Field label="Classe / qualification"><input value={t.classe} onInput={(e) => s({ classe: (e.target as HTMLInputElement).value })} /></Field>
+      </div>
+      <div class="checks inline">
+        <Toggle value={t.turbine} onChange={(b) => s({ turbine: b })} label="Turbine" />
+        <Toggle value={t.tw} onChange={(b) => s({ tw: b })} label="Train classique (TW)" />
+        <Toggle value={t.rg} onChange={(b) => s({ rg: b })} label="Train rentrant (RG)" />
+        <Toggle value={t.vp} onChange={(b) => s({ vp: b })} label="Pas variable (VP)" />
+        <Toggle value={t.slpc} onChange={(b) => s({ slpc: b })} label="SLPC" />
+      </div>
+    </>
+  );
+}
+export { newId };

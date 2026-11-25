@@ -1,0 +1,102 @@
+// Base des aérodromes (OurAirports, domaine public) + terrains personnels, et calcul de la nuit.
+import SunCalc from 'suncalc';
+import { list, get } from './store';
+import { Terrain } from './model';
+
+export interface Ad {
+  code: string;
+  nom: string;
+  lat: number;
+  lon: number;
+  pays: string;
+}
+let base: Map<string, Ad> | null = null;
+let loading: Promise<void> | null = null;
+
+export function loadAerodromes(): Promise<void> {
+  if (base) return Promise.resolve();
+  if (!loading)
+    loading = fetch('aerodromes.json')
+      .then((r) => r.json())
+      .then((rows: any[]) => {
+        base = new Map();
+        for (const [code, nom, lat, lon, pays] of rows) if (!base.has(code)) base.set(code, { code, nom, lat, lon, pays });
+      })
+      .catch(() => {
+        base = new Map();
+      });
+  return loading;
+}
+export function aerodromesCharges() {
+  return !!base;
+}
+
+export function findAd(code: string): Ad | undefined {
+  code = (code || '').trim().toUpperCase();
+  if (!code) return;
+  const t = get<Terrain>('terrains', code);
+  if (t) return { code, nom: t.nom, lat: t.lat, lon: t.lon, pays: t.pays };
+  return base?.get(code);
+}
+
+export function searchAd(q: string, max = 8): Ad[] {
+  q = q.trim().toUpperCase();
+  if (q.length < 2) return [];
+  const out: Ad[] = [];
+  for (const t of list<Terrain>('terrains')) if (t.id.startsWith(q) || t.nom.toUpperCase().includes(q)) out.push({ code: t.id, nom: t.nom, lat: t.lat, lon: t.lon, pays: t.pays });
+  if (base) {
+    for (const a of base.values()) {
+      if (a.code.startsWith(q)) out.push(a);
+      if (out.length >= max) break;
+    }
+    if (out.length < max && q.length >= 3)
+      for (const a of base.values()) {
+        if (!a.code.startsWith(q) && a.nom.toUpperCase().includes(q)) out.push(a);
+        if (out.length >= max) break;
+      }
+  }
+  return out.slice(0, max);
+}
+
+const RAD = Math.PI / 180;
+function sunAlt(t: Date, lat: number, lon: number) {
+  return SunCalc.getPosition(t, lat, lon).altitude / RAD;
+}
+// Nuit (SERA / FCL.010) : entre la fin du crépuscule civil du soir et le début du crépuscule civil du matin,
+// soit soleil à plus de 6° sous l'horizon.
+export function estNuit(t: Date, lat: number, lon: number) {
+  return sunAlt(t, lat, lon) < -6;
+}
+
+export interface NuitCalc {
+  nuit: number;
+  decNuit: boolean;
+  attNuit: boolean;
+}
+// Calcule le temps de nuit d'un vol en suivant la trajectoire directe départ → arrivée, minute par minute.
+export function calcNuit(date: string, dep: string, depTime: string, arr: string, arrTime: string): NuitCalc | null {
+  const a = findAd(dep), b = findAd(arr);
+  if (!a || !b || !date || !/^\d\d?:\d\d$/.test(depTime) || !/^\d\d?:\d\d$/.test(arrTime)) return null;
+  const t0 = new Date(`${date}T${depTime.padStart(5, '0')}:00Z`);
+  let t1 = new Date(`${date}T${arrTime.padStart(5, '0')}:00Z`);
+  if (t1 < t0) t1 = new Date(t1.getTime() + 86400000);
+  const dur = Math.round((t1.getTime() - t0.getTime()) / 60000);
+  let n = 0;
+  for (let i = 0; i < dur; i++) {
+    const f = dur ? (i + 0.5) / dur : 0;
+    const lat = a.lat + (b.lat - a.lat) * f;
+    let dl = b.lon - a.lon;
+    if (dl > 180) dl -= 360;
+    if (dl < -180) dl += 360;
+    const lon = a.lon + dl * f;
+    if (estNuit(new Date(t0.getTime() + (i + 0.5) * 60000), lat, lon)) n++;
+  }
+  return { nuit: n, decNuit: estNuit(t0, a.lat, a.lon), attNuit: estNuit(t1, b.lat, b.lon) };
+}
+
+export function distanceNm(a: Ad, b: Ad): number {
+  const R = 3440.065;
+  const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}

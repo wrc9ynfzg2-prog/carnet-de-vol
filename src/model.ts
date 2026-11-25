@@ -1,0 +1,273 @@
+// Modèle de données du carnet. Toutes les durées sont en minutes entières, toutes les heures en UTC.
+
+export type Categorie = 'avion' | 'planeur' | 'tmg' | 'ulm';
+export type Regime = 'civil' | 'national' | 'militaire';
+export type Fonction = 'pic' | 'spic' | 'picus' | 'copi' | 'dual' | 'instr';
+
+export const CATEGORIES: Record<Categorie, string> = {
+  avion: 'Avion',
+  planeur: 'Planeur',
+  tmg: 'Motoplaneur (TMG)',
+  ulm: 'ULM classe 3',
+};
+export const REGIMES: Record<Regime, string> = {
+  civil: 'Civil EASA',
+  national: 'National (ULM)',
+  militaire: 'Militaire',
+};
+export const FONCTIONS: Record<Fonction, string> = {
+  pic: 'PIC',
+  spic: 'SPIC (élève PIC)',
+  picus: 'PICUS',
+  copi: 'Copilote',
+  dual: 'Double commande',
+  instr: 'Instructeur',
+};
+
+export interface Base {
+  id: string;
+  updatedAt: number; // ms epoch, pour la synchro
+  deleted?: boolean;
+}
+
+export interface Journal {
+  at: string; // ISO
+  action: 'création' | 'modification' | 'import' | 'suppression';
+  champ?: string;
+  avant?: string;
+  apres?: string;
+  note?: string;
+}
+
+export interface Approche {
+  type: string;
+  nb: number;
+}
+
+export interface Vol extends Base {
+  date: string; // AAAA-MM-JJ, '' si inconnue
+  dep: string;
+  depTime: string; // hh:mm UTC ou ''
+  arr: string;
+  arrTime: string;
+  demiJournee: string; // AM, PM, AM-PM (reprise militaire)
+  immat: string;
+  typeCode: string;
+  categorie: Categorie;
+  regime: Regime;
+  affectation: string;
+  cdb: string; // SELF ou trigramme/nom
+  total: number;
+  nuit: number;
+  ifr: number;
+  imcReel: number;
+  imcSimule: number;
+  pilSecurite: string;
+  fn: Record<Fonction, number>;
+  decJour: number;
+  decNuit: number;
+  attJour: number;
+  attNuit: number;
+  approches: Approche[];
+  remorques: number; // planeurs remorqués par moi
+  lancement: string; // planeur : treuil, remorqué, autonome
+  nbLancements: number;
+  nature: string;
+  remarques: string;
+  actions: string[]; // ids EQA/EPA réalisés pendant ce vol
+  journal: Journal[];
+  source?: string;
+}
+
+export interface Seance extends Base {
+  date: string;
+  fstd: string; // type : FFS, FNPT II, BITD...
+  qualifFstd: string; // numéro d'agrément
+  fonction: 'élève' | 'instructeur' | 'examinateur';
+  minutes: number;
+  instructeur: string;
+  exercice: string;
+  affectation: string;
+  regime: Regime;
+  remarques: string;
+  actions: string[];
+  journal: Journal[];
+  source?: string;
+}
+
+export interface TypeAvion extends Base {
+  // id = code du type (ex. EMB121)
+  constructeur: string;
+  modele: string;
+  variante: string;
+  categorie: Categorie;
+  moteurs: 'SE' | 'ME';
+  equipage: 'SP' | 'MP';
+  turbine: boolean;
+  regimeDefaut: Regime;
+  classe: string; // ex. SEP(T), QT E121
+  tw: boolean;
+  rg: boolean;
+  vp: boolean;
+  slpc: boolean;
+}
+
+export interface Aeronef extends Base {
+  // id = immatriculation
+  typeCode: string;
+  exploitant: string;
+}
+
+export interface Terrain extends Base {
+  // id = code OACI (ou code perso)
+  nom: string;
+  lat: number;
+  lon: number;
+  pays: string;
+}
+
+export interface Report extends Base {
+  categorie: Categorie;
+  dateArret: string;
+  libelle: string;
+  total: number;
+  pic: number;
+  copi: number;
+  dual: number;
+  instr: number;
+  nuit: number;
+  ifr: number;
+  attJour: number;
+  attNuit: number;
+  regime: Regime;
+  note: string;
+  remplace: boolean; // vrai quand les vols du carnet papier ont été ressaisis un par un
+}
+
+export type ModeAlerte = 'echeance' | 'aucune' | 'expiree';
+
+export interface Qualif extends Base {
+  nom: string;
+  regime: Regime;
+  cadre: 'civil' | 'militaire';
+  mode: ModeAlerte;
+  delivrance: string;
+  echeance: string; // AAAA-MM-JJ
+  preavis: number[]; // jours avant échéance
+  code: string; // SEP, IRSE, MED1... sert aux calculs
+  notes: string;
+}
+
+export interface Realisation extends Base {
+  action: string; // id EQA/EPA
+  date: string;
+  volId?: string;
+  note: string;
+}
+
+export interface Reglages extends Base {
+  // id = 'reglages'
+  nom: string;
+  prenom: string;
+  adresse: string;
+  naissance: string;
+  licence: string;
+  autorite: string;
+  profilMarine: {
+    actif: boolean;
+    fami: string; // date d'activation, '' si inactif
+    volGroupe: string;
+    pisteCourte: string;
+    nuitStd: boolean; // PIL ENT / PIL OPS seulement
+  };
+  heureLocale: boolean;
+}
+
+export type Collection = 'vols' | 'seances' | 'types' | 'aeronefs' | 'terrains' | 'reports' | 'qualifs' | 'realisations' | 'reglages';
+export const COLLECTIONS: Collection[] = ['vols', 'seances', 'types', 'aeronefs', 'terrains', 'reports', 'qualifs', 'realisations', 'reglages'];
+
+export function emptyFn(): Record<Fonction, number> {
+  return { pic: 0, spic: 0, picus: 0, copi: 0, dual: 0, instr: 0 };
+}
+
+export function newId(prefix = ''): string {
+  const r = crypto.getRandomValues(new Uint8Array(8));
+  return prefix + Date.now().toString(36) + Array.from(r, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+}
+
+export function newVol(): Vol {
+  return {
+    id: newId('v'), updatedAt: Date.now(), date: new Date().toISOString().slice(0, 10),
+    dep: '', depTime: '', arr: '', arrTime: '', demiJournee: '', immat: '', typeCode: '',
+    categorie: 'avion', regime: 'civil', affectation: '', cdb: 'SELF', total: 0, nuit: 0, ifr: 0,
+    imcReel: 0, imcSimule: 0, pilSecurite: '', fn: emptyFn(), decJour: 0, decNuit: 0, attJour: 0,
+    attNuit: 0, approches: [], remorques: 0, lancement: '', nbLancements: 0, nature: '', remarques: '',
+    actions: [], journal: [],
+  };
+}
+
+export function defaultReglages(): Reglages {
+  return {
+    id: 'reglages', updatedAt: 0, nom: '', prenom: '', adresse: '', naissance: '', licence: '', autorite: 'DGAC (France)',
+    profilMarine: { actif: true, fami: '', volGroupe: '', pisteCourte: '', nuitStd: false },
+    heureLocale: false,
+  };
+}
+
+// ---- Durées ----
+export function hm(min: number | undefined | null, vide = ''): string {
+  if (!min) return vide;
+  const s = min < 0 ? '-' : '';
+  const m = Math.abs(Math.round(min));
+  return `${s}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+export function parseHm(s: string): number {
+  s = (s || '').trim().replace('h', ':').replace(',', '.');
+  if (!s) return 0;
+  if (s.includes(':')) {
+    const [h, m] = s.split(':');
+    return (parseInt(h || '0', 10) || 0) * 60 + (parseInt(m || '0', 10) || 0);
+  }
+  if (s.includes('.')) return Math.round(parseFloat(s) * 60); // heures décimales
+  return parseInt(s, 10) || 0; // minutes
+}
+export function diffTimes(a: string, b: string): number {
+  if (!/^\d\d?:\d\d$/.test(a) || !/^\d\d?:\d\d$/.test(b)) return 0;
+  let d = parseHm(b) - parseHm(a);
+  if (d < 0) d += 24 * 60;
+  return d;
+}
+export function fnTotal(v: { fn: Record<Fonction, number> }): number {
+  return Object.values(v.fn).reduce((a, b) => a + b, 0);
+}
+// PIC au sens EASA : PIC + SPIC + PICUS + instructeur
+export function picEasa(v: Vol): number {
+  return v.fn.pic + v.fn.spic + v.fn.picus + v.fn.instr;
+}
+export function dateFr(d: string): string {
+  if (!d) return '—';
+  const [y, m, j] = d.split('-');
+  return `${j}/${m}/${y}`;
+}
+export function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+export function addMonths(d: string, n: number): string {
+  const [y, m, j] = d.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+  dt.setUTCDate(Math.min(j, last));
+  return dt.toISOString().slice(0, 10);
+}
+export function addDays(d: string, n: number): string {
+  const dt = new Date(d + 'T00:00:00Z');
+  dt.setUTCDate(dt.getUTCDate() + n);
+  return dt.toISOString().slice(0, 10);
+}
+export function endOfMonth(d: string): string {
+  const [y, m] = d.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+}

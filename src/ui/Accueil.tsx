@@ -1,0 +1,93 @@
+import { Card, Pastille, Progres } from './kit';
+import { volsTries, list } from '../store';
+import { totaux, reportsActifs, ajouterReport } from '../stats';
+import { toutesAlertes } from '../alertes';
+import { CATEGORIES, Categorie, hm, dateFr, Seance, picEasa } from '../model';
+import { LigneVol } from './ListeVols';
+
+export function Accueil() {
+  const vols = volsTries();
+  const toutes = toutesAlertes().filter((a) => a.niveau === 'rouge' || a.niveau === 'orange');
+  const alertes = toutes.filter((a) => a.groupe !== 'EQA' && a.groupe !== 'EPA');
+  const marine = toutes.filter((a) => a.groupe === 'EQA' || a.groupe === 'EPA');
+  const cats = (['avion', 'tmg', 'planeur', 'ulm'] as Categorie[]).map((c) => {
+    const vc = vols.filter((v) => v.categorie === c);
+    const rc = reportsActifs().filter((r) => r.categorie === c);
+    const t = totaux(vc);
+    rc.forEach((r) => ajouterReport(t, r));
+    const mil = vc.filter((v) => v.regime === 'militaire').reduce((a, v) => a + v.total, 0);
+    return { c, t, mil, n: vc.length, rep: rc.length };
+  }).filter((x) => x.n || x.rep);
+  const sim = list<Seance>('seances').reduce((a, s) => a + s.minutes, 0);
+  const derniers = vols.filter((v) => v.date).slice(-5).reverse();
+
+  if (!vols.length && !list('qualifs').length)
+    return (
+      <div class="page">
+        <h1>Bienvenue</h1>
+        <Card title="Pour commencer">
+          <p>Le carnet est vide sur cet appareil. Deux possibilités :</p>
+          <ul>
+            <li>Importer le fichier de reprise <b>carnet-reprise.json</b> (anciens vols, simulateur, reports papier, qualifications) : <a href="#/reglages/sauvegarde">Réglages › Sauvegarde</a>.</li>
+            <li>Ou se connecter à la synchronisation si le carnet est déjà sur un autre appareil : <a href="#/reglages/sync">Réglages › Synchronisation</a>.</li>
+          </ul>
+          <a class="btn primary" href="#/vol/nouveau">Saisir un vol</a>
+        </Card>
+      </div>
+    );
+
+  return (
+    <div class="page">
+      <h1>Carnet de vol</h1>
+      <div class="tiles">
+        {cats.map(({ c, t, mil }) => (
+          <div class="tile">
+            <div class="k">{CATEGORIES[c]}</div>
+            <div class="v">{hm(t.total, '0:00')}</div>
+            <div class="s">PIC {hm(t.picEasa, '0:00')}{mil ? ` · dont militaire ${hm(mil)}` : ''}</div>
+          </div>
+        ))}
+        {sim > 0 && (
+          <div class="tile">
+            <div class="k">Simulateur</div>
+            <div class="v">{hm(sim)}</div>
+            <div class="s">hors temps de vol</div>
+          </div>
+        )}
+      </div>
+
+      <Card title="À surveiller" actions={<a href="#/echeances">Tout voir ›</a>}>
+        {alertes.length === 0 && !marine.length && <p class="muted">Rien d'urgent.</p>}
+        {marine.length > 0 && (
+          <ul class="alertes">
+            <li class="click" onClick={() => (location.hash = '/echeances')}>
+              <Pastille niveau={marine.some((a) => a.niveau === 'rouge') ? 'rouge' : 'orange'} />
+              <div>
+                <div class="t">EQA / EPA Marine : {marine.filter((a) => a.niveau === 'rouge').length} échu(s) ou jamais enregistré(s), {marine.filter((a) => a.niveau === 'orange').length} à faire ce mois-ci</div>
+                <div class="d">{marine.slice(0, 4).map((a) => a.titre).join(' · ')}{marine.length > 4 ? ' …' : ''}</div>
+              </div>
+            </li>
+          </ul>
+        )}
+        <ul class="alertes">
+          {alertes.slice(0, 8).map((a) => (
+            <li>
+              <Pastille niveau={a.niveau} />
+              <div>
+                <div class="t">{a.titre}</div>
+                <div class="d">{a.detail}</div>
+                {a.progres && a.niveau !== 'vert' && <div class="prog">{a.progres.map((p) => <Progres {...p} />)}</div>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {alertes.length > 8 && <p class="muted">… et {alertes.length - 8} autres.</p>}
+      </Card>
+
+      <Card title="Derniers vols" actions={<a href="#/vols">Carnet ›</a>}>
+        <div class="vlist">{derniers.map((v) => <LigneVol v={v} />)}</div>
+        {vols.length > 0 && <p class="muted">Dernier vol le {dateFr(derniers[0]?.date)} · {vols.length} vols enregistrés · PIC total {hm(vols.reduce((a, v) => a + picEasa(v), 0))} (hors reports)</p>}
+      </Card>
+    </div>
+  );
+}

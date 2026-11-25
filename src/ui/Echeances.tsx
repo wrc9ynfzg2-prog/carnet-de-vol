@@ -1,0 +1,159 @@
+import { useState } from 'preact/hooks';
+import { Card, Pastille, Progres, Field, Select, Toggle } from './kit';
+import { alertesQualifs, alertesExperience, alertesMarine, ACTIONS, realisationsDe, echeanceAction, Alerte } from '../alertes';
+import { list, put, remove, get, reglages } from '../store';
+import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr } from '../model';
+
+import { telecharger } from '../sauvegarde';
+
+export function Echeances() {
+  const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>('qualifs');
+  const [edit, setEdit] = useState<Qualif | null>(null);
+  const reg = reglages();
+  const qa = alertesQualifs();
+  const ordre: Record<string, number> = { rouge: 0, orange: 1, vert: 2, gris: 3 };
+  const tri = (a: Alerte[]) => [...a].sort((x, y) => ordre[x.niveau] - ordre[y.niveau] || (x.echeance || '9').localeCompare(y.echeance || '9'));
+
+  async function ics() {
+    const { icsEcheances } = await import('../pdf');
+    const items = list<Qualif>('qualifs').filter((q) => q.mode === 'echeance' && q.echeance).map((q) => ({ titre: q.nom, date: q.echeance, preavis: q.preavis }));
+    if (reg.profilMarine.actif)
+      for (const a of alertesMarine()) if (a.echeance) items.push({ titre: `${a.groupe} ${a.titre}`, date: a.echeance, preavis: [10] });
+    telecharger('echeances-carnet.ics', icsEcheances(items), 'text/calendar');
+  }
+
+  return (
+    <div class="page">
+      <div class="titlebar">
+        <h1>Échéances</h1>
+        <button class="btn small" onClick={ics} title="Ajoute les échéances et leurs rappels dans l'app Calendrier">Ajouter au Calendrier</button>
+      </div>
+      <div class="seg">
+        <button class={onglet === 'qualifs' ? 'on' : ''} onClick={() => setOnglet('qualifs')}>Qualifications</button>
+        <button class={onglet === 'xp' ? 'on' : ''} onClick={() => setOnglet('xp')}>Expérience</button>
+        {reg.profilMarine.actif && <button class={onglet === 'marine' ? 'on' : ''} onClick={() => setOnglet('marine')}>EQA / EPA</button>}
+      </div>
+
+      {onglet === 'qualifs' && (
+        <>
+          {edit && <EditQualif q={edit} onClose={() => setEdit(null)} />}
+          <Card title="Licences, qualifications, médical" actions={<button class="btn small" onClick={() => setEdit({ id: newId('q'), updatedAt: 0, nom: '', regime: 'civil', cadre: 'civil', mode: 'echeance', delivrance: '', echeance: '', preavis: [90, 30], code: '', notes: '' })}>+ Ajouter</button>}>
+            <ul class="alertes">
+              {tri(qa).map((a) => (
+                <li onClick={() => setEdit(structuredClone(get<Qualif>('qualifs', a.id)!))} class="click">
+                  <Pastille niveau={a.niveau} />
+                  <div><div class="t">{a.titre} <span class={'reg ' + get<Qualif>('qualifs', a.id)?.regime}>{REGIMES[get<Qualif>('qualifs', a.id)?.regime || 'civil'].split(' ')[0]}</span></div><div class="d">{a.detail}</div></div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </>
+      )}
+
+      {onglet === 'xp' && (
+        <Card title="Calculé depuis le carnet">
+          <ul class="alertes">
+            {alertesExperience().map((a) => (
+              <li>
+                <Pastille niveau={a.niveau} />
+                <div>
+                  <div class="t">{a.titre}</div>
+                  <div class="d">{a.detail}</div>
+                  {a.progres && <div class="prog">{a.progres.map((p) => <Progres {...p} />)}</div>}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p class="hint">Règles citées de mémoire (FCL.060, FCL.740.A, FCL.710, FCL.805, SFCL.160), à vérifier sur les textes en vigueur. La prorogation SEP compte les avions monomoteurs à pistons monopilotes, tous régimes.</p>
+        </Card>
+      )}
+
+      {onglet === 'marine' && <Marine />}
+    </div>
+  );
+}
+
+function Marine() {
+  const reg = reglages();
+  const p = reg.profilMarine;
+  const [date, setDate] = useState(today());
+  const al = alertesMarine();
+  const [ouvert, setOuvert] = useState<string | null>(null);
+  async function fait(action: string) {
+    await put('realisations', { id: newId('r'), updatedAt: 0, action, date, note: '' } as Realisation);
+  }
+  return (
+    <>
+      <Card title="Profil" actions={<a href="#/reglages/marine">Modifier ›</a>}>
+        <p class="muted">
+          PIL CONF{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}
+        </p>
+        <p class="hint">Validité jusqu'à la fin du mois de l'échéance. EPA à 4 mois : renouvelables dans les 45 jours avant la fin, échéance initiale conservée. Les actions se cochent dans chaque vol militaire, ou ici avec la date.</p>
+        <Field label="Date de réalisation pour les boutons « Fait »"><input type="date" value={date} onInput={(e) => setDate((e.target as HTMLInputElement).value)} /></Field>
+      </Card>
+      {(['EQA', 'EPA'] as const).map((fam) => (
+        <Card title={fam}>
+          <ul class="alertes">
+            {al.filter((a) => a.groupe === fam).map((a) => {
+              const act = ACTIONS.find((x) => x.id === a.id)!;
+              const hist = realisationsDe(a.id);
+              return (
+                <li>
+                  <Pastille niveau={a.niveau} />
+                  <div class="grow">
+                    <div class="t">{a.titre}</div>
+                    <div class="d">{a.detail}</div>
+                    {act.note && <div class="d">{act.note}</div>}
+                    {ouvert === a.id && <Historique action={a.id} />}
+                  </div>
+                  <div class="col">
+                    <button class="btn small primary" onClick={() => fait(a.id)}>Fait</button>
+                    <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>{hist.length} ⌄</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+function Historique({ action }: { action: string }) {
+  const rs = list<Realisation>('realisations').filter((r) => r.action === action).sort((a, b) => b.date.localeCompare(a.date));
+  const vols = realisationsDe(action).filter((d) => !rs.some((r) => r.date === d));
+  return (
+    <ul class="hist">
+      {rs.map((r) => <li>{dateFr(r.date)} <button class="link" onClick={() => remove('realisations', r.id)}>retirer</button></li>)}
+      {vols.map((d) => <li>{dateFr(d)} <span class="muted">(coché dans un vol)</span></li>)}
+      {!rs.length && !vols.length && <li class="muted">Aucune réalisation enregistrée.</li>}
+    </ul>
+  );
+}
+
+function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
+  const [q, setQ] = useState(q0);
+  const s = (p: Partial<Qualif>) => setQ({ ...q, ...p });
+  return (
+    <Card title={q.nom || 'Nouvelle qualification'} class="edit">
+      <div class="grid">
+        <Field label="Intitulé"><input value={q.nom} onInput={(e) => s({ nom: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Suivi"><Select value={q.mode} options={{ echeance: "Date d'échéance", aucune: 'Sans échéance', expiree: 'Expirée (suivi « depuis »)' }} onChange={(m: any) => s({ mode: m })} /></Field>
+        <Field label="Délivrance / dernier contrôle"><input type="date" value={q.delivrance} onInput={(e) => s({ delivrance: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Échéance"><input type="date" value={q.echeance} onInput={(e) => s({ echeance: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Rappels (jours avant, séparés par des virgules)"><input value={q.preavis.join(', ')} onChange={(e) => s({ preavis: (e.target as HTMLInputElement).value.split(/[,; ]+/).map(Number).filter((n) => n > 0) })} /></Field>
+        <Field label="Régime"><Select value={q.regime} options={REGIMES} onChange={(r: Regime) => s({ regime: r })} /></Field>
+        <Field label="Obtenue en cadre"><Select value={q.cadre} options={{ civil: 'Civil', militaire: 'Militaire' }} onChange={(r: any) => s({ cadre: r })} /></Field>
+        <Field label="Code de calcul" hint="SEP active le suivi de prorogation ; REMA/REMU le remorquage"><input value={q.code} onInput={(e) => s({ code: (e.target as HTMLInputElement).value.toUpperCase() })} /></Field>
+      </div>
+      <Field label="Notes" wide><input value={q.notes} onInput={(e) => s({ notes: (e.target as HTMLInputElement).value })} /></Field>
+      <div class="row">
+        <button class="btn" onClick={onClose}>Annuler</button>
+        {get('qualifs', q.id) && <button class="btn danger" onClick={async () => { if (confirm('Supprimer ?')) { await remove('qualifs', q.id); onClose(); } }}>Supprimer</button>}
+        <button class="btn primary" onClick={async () => { await put('qualifs', q); onClose(); }}>Enregistrer</button>
+      </div>
+    </Card>
+  );
+}
+export { Toggle, echeanceAction };

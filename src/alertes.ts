@@ -1,0 +1,215 @@
+// Alertes : échéances de qualifications, expérience récente, prorogation SEP, variantes, EQA/EPA Marine.
+import { Vol, Seance, Qualif, Realisation, Reglages, addMonths, addDays, endOfMonth, today, daysBetween, hm, picEasa, dateFr } from './model';
+import { list, reglages, volsTries } from './store';
+import { typeDe } from './stats';
+
+export type Niveau = 'rouge' | 'orange' | 'vert' | 'gris';
+export interface Alerte {
+  id: string;
+  groupe: string;
+  niveau: Niveau;
+  titre: string;
+  detail: string;
+  echeance?: string;
+  progres?: { label: string; fait: number; requis: number; fmt?: 'hm' }[];
+}
+
+// ---------- EQA / EPA (IP 65.5.00/ALAVIA, éd. 02 ind. C) ----------
+export interface ActionPeriodique {
+  id: string;
+  famille: 'EQA' | 'EPA';
+  nature: 'SOL' | 'VOL';
+  libelle: string;
+  mois: (p: Reglages['profilMarine'], date: string) => number;
+  activeDepuis: (p: Reglages['profilMarine']) => string | null; // '' = toujours actif ; null = inactif
+  regle45j?: boolean;
+  note?: string;
+}
+const toujours = () => '';
+export const ACTIONS: ActionPeriodique[] = [
+  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: "Conférence de survie + exercice d'évacuation + contrôle de connaissance particulière", mois: () => 12, activeDepuis: toujours },
+  { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
+  { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours },
+  { id: 'eqa-prevol', famille: 'EQA', nature: 'VOL', libelle: '1 visite PREVOL', mois: () => 1, activeDepuis: toujours },
+  { id: 'eqa-stdj', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de jour', mois: (p, d) => (p.fami && d >= p.fami ? 4 : 3), activeDepuis: toujours },
+  { id: 'eqa-stdn', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de nuit (PIL ENT / PIL OPS)', mois: () => 6, activeDepuis: (p) => (p.nuitStd ? '' : null) },
+  { id: 'eqa-nba', famille: 'EQA', nature: 'VOL', libelle: '1 navigation basse altitude', mois: () => 3, activeDepuis: toujours },
+  { id: 'eqa-gtp', famille: 'EQA', nature: 'VOL', libelle: '1 extinction / rallumage GTP', mois: () => 6, activeDepuis: toujours },
+  { id: 'eqa-train', famille: 'EQA', nature: 'VOL', libelle: '1 sortie du train en secours', mois: () => 12, activeDepuis: toujours },
+  { id: 'eqa-piste', famille: 'EQA', nature: 'VOL', libelle: 'Piste limitative : 1 percée, 1 atterrissage, 1 décollage', mois: () => 4, activeDepuis: (p) => p.pisteCourte || null },
+  { id: 'eqa-ifr', famille: 'EQA', nature: 'VOL', libelle: '1 vol IFR supervisé (examen CVI)', mois: () => 12, activeDepuis: toujours },
+  { id: 'eqa-ped', famille: 'EQA', nature: 'VOL', libelle: 'Vol de standardisation pédagogique avec instructeur CEFAé / ATO', mois: () => 12, activeDepuis: toujours },
+  { id: 'epa-conf', famille: 'EPA', nature: 'SOL', libelle: '1 conférence sécurité / aviation', mois: () => 4, activeDepuis: toujours, regle45j: true },
+  { id: 'epa-nba', famille: 'EPA', nature: 'VOL', libelle: '1 navigation basse altitude OU 1 vol mixte (CAM/CAG)', mois: () => 6, activeDepuis: toujours },
+  { id: 'epa-ifretr', famille: 'EPA', nature: 'VOL', libelle: "1 IFR à l'étranger (procédure anglaise)", mois: () => 6, activeDepuis: toujours },
+  { id: 'epa-af', famille: 'EPA', nature: 'VOL', libelle: '1 procédure atterrissage forcé simulé', mois: () => 6, activeDepuis: toujours },
+  { id: 'epa-groupe', famille: 'EPA', nature: 'VOL', libelle: '1 vol de groupe (équipier / leader)', mois: () => 6, activeDepuis: (p) => p.volGroupe || null },
+];
+
+export function realisationsDe(actionId: string): string[] {
+  const dates = new Set<string>();
+  for (const r of list<Realisation>('realisations')) if (r.action === actionId && r.date) dates.add(r.date);
+  for (const v of list<Vol>('vols')) if (v.actions?.includes(actionId) && v.date) dates.add(v.date);
+  for (const s of list<Seance>('seances')) if (s.actions?.includes(actionId) && s.date) dates.add(s.date);
+  return [...dates].sort();
+}
+
+export function echeanceAction(a: ActionPeriodique, p: Reglages['profilMarine']): { derniere?: string; echeance?: string } {
+  const dates = realisationsDe(a.id);
+  let exp: string | undefined;
+  for (const d of dates) {
+    const m = a.mois(p, d);
+    if (a.regle45j && exp && d >= addDays(exp, -45) && d <= exp) exp = endOfMonth(addMonths(exp, m));
+    else exp = endOfMonth(addMonths(d, m));
+  }
+  return { derniere: dates[dates.length - 1], echeance: exp };
+}
+
+function niveauEcheance(ech: string | undefined, j: string, preavis: number): Niveau {
+  if (!ech) return 'rouge';
+  if (j > ech) return 'rouge';
+  if (daysBetween(j, ech) <= preavis) return 'orange';
+  return 'vert';
+}
+
+export function alertesMarine(j = today()): Alerte[] {
+  const reg = reglages();
+  const p = reg.profilMarine;
+  if (!p.actif) return [];
+  const out: Alerte[] = [];
+  for (const a of ACTIONS) {
+    const depuis = a.activeDepuis(p);
+    if (depuis === null) continue;
+    if (depuis && depuis > j) continue;
+    const { derniere, echeance } = echeanceAction(a, p);
+    // Préavis : on passe en orange dès le mois de l'échéance.
+    let niveau: Niveau = !echeance ? 'rouge' : j > echeance ? 'rouge' : j >= echeance.slice(0, 8) + '01' ? 'orange' : 'vert';
+    out.push({
+      id: a.id, groupe: a.famille, niveau,
+      titre: a.libelle,
+      detail: (derniere ? `Fait le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : ''),
+      echeance,
+    });
+  }
+  return out;
+}
+
+// ---------- Qualifications à échéance ----------
+export function alertesQualifs(j = today()): Alerte[] {
+  const out: Alerte[] = [];
+  for (const q of list<Qualif>('qualifs')) {
+    if (q.mode === 'aucune') {
+      out.push({ id: q.id, groupe: 'Qualifications', niveau: 'gris', titre: q.nom, detail: 'Sans échéance' + (q.notes ? ` · ${q.notes}` : '') });
+      continue;
+    }
+    if (q.mode === 'expiree') {
+      out.push({ id: q.id, groupe: 'Qualifications', niveau: 'gris', titre: q.nom, detail: `Expirée depuis le ${dateFr(q.echeance)}` + (q.echeance ? ` (${Math.floor(daysBetween(q.echeance, j) / 30.4)} mois)` : '') + (q.notes ? ` · ${q.notes}` : ''), echeance: q.echeance });
+      continue;
+    }
+    const pre = Math.max(0, ...(q.preavis || []));
+    const reste = q.echeance ? daysBetween(j, q.echeance) : 0;
+    out.push({
+      id: q.id, groupe: 'Qualifications', niveau: niveauEcheance(q.echeance, j, pre), titre: q.nom,
+      detail: q.echeance ? (reste < 0 ? `Expirée depuis le ${dateFr(q.echeance)}` : `Valable jusqu'au ${dateFr(q.echeance)} (${reste} j)`) + (q.notes ? ` · ${q.notes}` : '') : 'Date à renseigner',
+      echeance: q.echeance,
+    });
+  }
+  return out;
+}
+
+// ---------- Expérience calculée depuis le carnet ----------
+function volsEntre(vols: Vol[], du: string, au: string) {
+  return vols.filter((v) => v.date && v.date > du && v.date <= au);
+}
+
+export function alertesExperience(j = today()): Alerte[] {
+  const vols = volsTries();
+  const out: Alerte[] = [];
+  const quals = list<Qualif>('qualifs');
+
+  // FCL.060 : 3 décollages, approches et atterrissages en 90 jours (avion, tous régimes)
+  const v90 = volsEntre(vols, addDays(j, -90), j).filter((v) => v.categorie === 'avion');
+  const dec = v90.reduce((a, v) => a + v.decJour + v.decNuit, 0);
+  const att = v90.reduce((a, v) => a + v.attJour + v.attNuit, 0);
+  const attN = v90.reduce((a, v) => a + v.attNuit, 0);
+  const decN = v90.reduce((a, v) => a + v.decNuit, 0);
+  out.push({
+    id: 'fcl060', groupe: 'Expérience récente', niveau: dec >= 3 && att >= 3 ? 'vert' : 'rouge',
+    titre: 'Emport de passagers (FCL.060), avion, 90 jours',
+    detail: `${dec} décollages, ${att} atterrissages dont ${attN} de nuit. ` + (dec >= 3 && att >= 3 ? '' : "Passagers interdits jusqu'à 3 décollages et atterrissages. ") + (attN >= 1 && decN >= 1 ? 'De nuit : OK.' : 'De nuit sans IR : 1 décollage et 1 atterrissage de nuit requis.'),
+    progres: [{ label: 'Décollages', fait: dec, requis: 3 }, { label: 'Atterrissages', fait: att, requis: 3 }, { label: 'Dont de nuit', fait: Math.min(decN, attN), requis: 1 }],
+  });
+  // Par type ou classe sur 90 jours (dernier vol)
+  const dernierParType = new Map<string, string>();
+  for (const v of vols) if (v.date && v.categorie === 'avion') dernierParType.set(v.typeCode, v.date);
+
+  // Prorogation SEP par expérience (FCL.740.A)
+  const sep = quals.find((q) => q.code === 'SEP' && q.echeance);
+  if (sep) {
+    const debut = addMonths(sep.echeance, -12);
+    const ouvert = j >= debut;
+    const vs = volsEntre(vols, addDays(debut, -1), j > sep.echeance ? sep.echeance : j).filter((v) => {
+      const t = typeDe(v);
+      return (v.categorie === 'avion' && t?.moteurs !== 'ME' && t?.equipage !== 'MP' && !t?.turbine) || v.categorie === 'tmg';
+    });
+    const tot = vs.reduce((a, v) => a + v.total, 0);
+    const pic = vs.reduce((a, v) => a + picEasa(v), 0);
+    const d = vs.reduce((a, v) => a + v.decJour + v.decNuit, 0);
+    const at = vs.reduce((a, v) => a + v.attJour + v.attNuit, 0);
+    const fi = vs.some((v) => v.fn.dual >= 60);
+    const ok = tot >= 720 && pic >= 360 && d >= 12 && at >= 12 && fi;
+    out.push({
+      id: 'sep-xp', groupe: 'Prorogation', niveau: !ouvert ? 'gris' : ok ? 'vert' : 'orange',
+      titre: 'SEP terrestre : prorogation par expérience',
+      detail: ouvert ? `Fenêtre du ${dateFr(debut)} au ${dateFr(sep.echeance)}. Puis signature d'un examinateur (FI) sur la licence.` : `Fenêtre ouverte à partir du ${dateFr(debut)} (12 mois avant l'échéance du ${dateFr(sep.echeance)}).`,
+      echeance: sep.echeance,
+      progres: ouvert ? [
+        { label: 'Heures', fait: tot, requis: 720, fmt: 'hm' }, { label: 'Dont PIC', fait: pic, requis: 360, fmt: 'hm' },
+        { label: 'Décollages', fait: d, requis: 12 }, { label: 'Atterrissages', fait: at, requis: 12 },
+        { label: 'Vol ≥ 1 h avec instructeur', fait: fi ? 1 : 0, requis: 1 },
+      ] : undefined,
+    });
+  }
+
+  // Variantes (FCL.710) : non volée depuis 2 ans → formation aux différences
+  const vars: [keyof import('./model').TypeAvion, string][] = [['tw', 'Train classique (TW)'], ['rg', 'Train rentrant (RG)'], ['vp', 'Hélice à pas variable (VP)'], ['slpc', 'Commande unique de puissance (SLPC)']];
+  for (const [k, nom] of vars) {
+    let der = '';
+    for (const v of vols) {
+      const t = typeDe(v);
+      if (v.date && t && (t as any)[k] && v.categorie === 'avion' && t.moteurs === 'SE') der = v.date > der ? v.date : der;
+    }
+    if (!der) continue;
+    const lim = addMonths(der, 24);
+    out.push({ id: 'var-' + k, groupe: 'Variantes (FCL.710)', niveau: j > lim ? 'gris' : daysBetween(j, lim) < 90 ? 'orange' : 'vert', titre: nom, detail: `Dernier vol le ${dateFr(der)}. ` + (j > lim ? 'Plus de 2 ans : formation aux différences ou contrôle avant de revoler.' : `Valable sans formation jusqu'au ${dateFr(lim)}.`), echeance: lim });
+  }
+
+  // Remorquage planeur (FCL.805) : 5 remorqués en 24 mois
+  for (const [code, cat, nom] of [['REMA', 'avion', 'Remorquage planeur par avion (FCL.805)'], ['REMU', 'ulm', 'Remorquage planeur par ULM']] as const) {
+    if (!quals.some((q) => q.code === code)) continue;
+    const n = volsEntre(vols, addMonths(j, -24), j).filter((v) => v.categorie === cat).reduce((a, v) => a + (v.remorques || 0), 0);
+    const jamais = !vols.some((v) => v.categorie === cat && v.remorques > 0);
+    out.push({ id: 'rem-' + code, groupe: 'Expérience récente', niveau: n >= 5 ? 'vert' : jamais ? 'gris' : 'orange', titre: nom, detail: `${n} remorqués sur 24 mois. ` + (n >= 5 ? '' : 'Sinon remorqués sous supervision d\'un instructeur.'), progres: [{ label: 'Remorqués', fait: n, requis: 5 }] });
+  }
+
+  // SFCL.160 : planeur, 24 mois
+  const pl = vols.filter((v) => v.categorie === 'planeur' || v.categorie === 'tmg');
+  if (pl.length) {
+    const p24 = volsEntre(pl.filter((v) => v.categorie === 'planeur'), addMonths(j, -24), j);
+    const pic = p24.reduce((a, v) => a + picEasa(v), 0);
+    const lanc = p24.reduce((a, v) => a + (v.nbLancements || 0), 0);
+    const ent = p24.filter((v) => v.fn.dual > 0).length;
+    const ok = pic >= 300 && lanc >= 15 && ent >= 2;
+    out.push({ id: 'sfcl160', groupe: 'Expérience récente', niveau: ok ? 'vert' : 'orange', titre: 'Planeur (SFCL.160), 24 mois', detail: ok ? 'Expérience récente suffisante.' : 'Sinon contrôle de compétence avec un FI(S).', progres: [{ label: 'PIC', fait: pic, requis: 300, fmt: 'hm' }, { label: 'Lancements', fait: lanc, requis: 15 }, { label: 'Vols avec instructeur', fait: ent, requis: 2 }] });
+  }
+  return out;
+}
+
+export function toutesAlertes(j = today()): Alerte[] {
+  return [...alertesQualifs(j), ...alertesExperience(j), ...alertesMarine(j)];
+}
+export function compteAlertes(j = today()) {
+  const a = toutesAlertes(j);
+  return { rouge: a.filter((x) => x.niveau === 'rouge').length, orange: a.filter((x) => x.niveau === 'orange').length };
+}
+export { hm };
