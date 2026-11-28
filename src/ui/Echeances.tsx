@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
 import { Jauge } from './Jauge';
-import { Card, Pastille, Progres, Field, Select, Toggle } from './kit';
-import { alertesQualifs, alertesExperience, alertesMarine, ACTIONS, realisationsDe, echeanceAction, Alerte } from '../alertes';
+import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
+import { alertesQualifs, alertesExperience, alertesMarine, toutesActions, UNITES, realisationsDe, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages } from '../store';
-import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr } from '../model';
+import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso } from '../model';
 
 import { telecharger } from '../sauvegarde';
 
@@ -77,46 +77,86 @@ export function Echeances() {
 function Marine() {
   const reg = reglages();
   const p = reg.profilMarine;
+  const unites = p.unites?.length ? p.unites : ['28F'];
   const al = alertesMarine();
+  const actions = toutesActions();
   const [ouvert, setOuvert] = useState<string | null>(null);
+  const [ajout, setAjout] = useState<string | null>(null);
+  const majUnites = (u: string[]) => put('reglages', { ...reg, profilMarine: { ...p, unites: UNITES.filter((x) => u.includes(x)) } } as any);
+  async function supprimerPerso(id: string) {
+    if (!confirm('Supprimer cette échéance ? Les réalisations déjà saisies restent dans le carnet.')) return;
+    await put('reglages', { ...reg, actionsPerso: (reg.actionsPerso || []).filter((a) => a.id !== id) } as any);
+  }
   return (
     <>
       <div class="jauges">
         <Jauge titre="EQA" alertes={al.filter((a) => a.groupe === 'EQA')} />
         <Jauge titre="EPA" alertes={al.filter((a) => a.groupe === 'EPA')} />
       </div>
-      <Card title="Profil" actions={<a href="#/reglages/marine">Modifier ›</a>}>
-        <p class="muted">
-          PIL CONF{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}
+      <Card title="Unités suivies" actions={<a href="#/reglages/marine">Profil ›</a>}>
+        <Chips options={Object.fromEntries(UNITES.map((u) => [u, u]))} value={unites} onChange={(v) => majUnites(v.length ? v : ['28F'])} />
+        <p class="hint">
+          Seules les échéances des unités cochées sont suivies et affichées. Les échéances civiles (licences, médical, expérience récente) sont toujours suivies.
+          {' '}Profil : PIL CONF{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}.
+          {' '}Validité jusqu'à la fin du mois de l'échéance ; EPA à 4 mois renouvelables dans les 45 jours avant la fin.
         </p>
-        <p class="hint">Validité jusqu'à la fin du mois de l'échéance. EPA à 4 mois : renouvelables dans les 45 jours avant la fin, échéance initiale conservée. Chaque action peut être enregistrée ici à la date de ton choix, ou cochée dans un vol militaire.</p>
       </Card>
-      {(['EQA', 'EPA'] as const).map((fam) => (
-        <Card title={fam}>
-          <ul class="alertes">
-            {al.filter((a) => a.groupe === fam).map((a) => {
-              const act = ACTIONS.find((x) => x.id === a.id)!;
-              const hist = realisationsDe(a.id);
-              return (
-                <li>
-                  <Pastille niveau={a.niveau} />
-                  <div class="grow">
-                    <div class="t">{a.titre}</div>
-                    <div class="d">{a.detail}</div>
-                    {act.note && <div class="d">{act.note}</div>}
-                    {ouvert === a.id && <Historique action={a.id} />}
-                  </div>
-                  <div class="col">
-                    <Saisie action={a.id} />
-                    <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>Historique ({hist.length}) {ouvert === a.id ? '⌃' : '⌄'}</button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      ))}
+      {unites.map((u) => {
+        const deU = al.filter((a) => a.unite === u);
+        return (['EQA', 'EPA'] as const).map((fam) => {
+          const lignes = deU.filter((a) => a.groupe === fam);
+          const cle = u + fam;
+          return (
+            <Card title={`${u} · ${fam}`} actions={<button class="btn small" onClick={() => setAjout(ajout === cle ? null : cle)}>+ Ajouter</button>}>
+              {ajout === cle && <AjoutAction unite={u} famille={fam} onDone={() => setAjout(null)} />}
+              {!lignes.length && <p class="muted">Aucune échéance {fam} enregistrée pour {u}. Ajoute-les avec « + Ajouter » quand tu les connais.</p>}
+              <ul class="alertes">
+                {lignes.map((a) => {
+                  const act = actions.find((x) => x.id === a.id)!;
+                  const hist = realisationsDe(a.id);
+                  return (
+                    <li>
+                      <Pastille niveau={a.niveau} />
+                      <div class="grow">
+                        <div class="t">{a.titre}</div>
+                        <div class="d">{a.detail}</div>
+                        {act?.note && <div class="d">{act.note}</div>}
+                        {ouvert === a.id && <Historique action={a.id} />}
+                        {ouvert === a.id && act?.perso && <button class="link danger" onClick={() => supprimerPerso(a.id)}>Supprimer cette échéance</button>}
+                      </div>
+                      <div class="col">
+                        <Saisie action={a.id} />
+                        <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>Historique ({hist.length}) {ouvert === a.id ? '⌃' : '⌄'}</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          );
+        });
+      })}
     </>
+  );
+}
+
+function AjoutAction({ unite, famille, onDone }: { unite: string; famille: 'EQA' | 'EPA'; onDone: () => void }) {
+  const [a, setA] = useState<ActionPerso>({ id: newId('act'), unite, famille, nature: 'VOL', libelle: '', mois: 6 });
+  async function ok() {
+    if (!a.libelle.trim() || !(a.mois > 0)) return;
+    const reg = reglages();
+    await put('reglages', { ...reg, actionsPerso: [...(reg.actionsPerso || []), { ...a, libelle: a.libelle.trim() }] } as any);
+    onDone();
+  }
+  return (
+    <div class="subform">
+      <div class="grid">
+        <Field label="Intitulé"><input value={a.libelle} placeholder="ex. 1 appontage de jour" onInput={(e) => setA({ ...a, libelle: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Type"><Select value={a.nature} options={{ VOL: 'En vol', SOL: 'Au sol' }} onChange={(n: any) => setA({ ...a, nature: n })} /></Field>
+        <Field label="Validité (mois)"><input type="number" min={1} max={60} value={a.mois} onInput={(e) => setA({ ...a, mois: parseInt((e.target as HTMLInputElement).value, 10) || 0 })} /></Field>
+      </div>
+      <div class="row"><button class="btn" onClick={onDone}>Annuler</button><button class="btn primary" onClick={ok}>Ajouter à {unite} {famille}</button></div>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { Card, Pastille, Progres } from './kit';
 import { volsTries, list } from '../store';
-import { totaux, reportsActifs, ajouterReport } from '../stats';
+import { totaux, reportsActifs, ajouterReport, estCivil } from '../stats';
 import { toutesAlertes, alertesMarine } from '../alertes';
 import { Jauge } from './Jauge';
 import { CATEGORIES, Categorie, hm, dateFr, Seance, picEasa } from '../model';
@@ -18,7 +18,8 @@ export function Accueil() {
     const t = totaux(vc);
     rc.forEach((r) => ajouterReport(t, r));
     const mil = vc.filter((v) => v.regime === 'militaire').reduce((a, v) => a + v.total, 0);
-    return { c, t, mil, n: vc.length, rep: rc.length };
+    const civ = vc.filter(estCivil).reduce((a, v) => a + v.total, 0) + rc.filter((r) => r.regime !== 'militaire').reduce((a, r) => a + r.total, 0);
+    return { c, t, mil, civ, n: vc.length, rep: rc.length };
   }).filter((x) => x.n || x.rep);
   const sim = list<Seance>('seances').reduce((a, s) => a + s.minutes, 0);
   const derniers = vols.filter((v) => v.date).slice(-5).reverse();
@@ -42,11 +43,12 @@ export function Accueil() {
     <div class="page">
       <h1>Carnet de vol</h1>
       <div class="tiles">
-        {cats.map(({ c, t, mil }) => (
+        {cats.map(({ c, t, mil, civ }) => (
           <div class="tile">
             <div class="k">{CATEGORIES[c]}</div>
             <div class="v">{hm(t.total, '0:00')}</div>
-            <div class="s">PIC {hm(t.picEasa, '0:00')}{mil ? ` · dont militaire ${hm(mil)}` : ''}</div>
+            <div class="s">PIC {hm(t.picEasa, '0:00')}</div>
+            {mil > 0 && <div class="s">civil {hm(civ, '0:00')} · militaire {hm(mil)}</div>}
           </div>
         ))}
         {sim > 0 && (

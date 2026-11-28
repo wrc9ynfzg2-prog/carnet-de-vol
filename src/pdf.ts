@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import { Vol, Seance, Categorie, CATEGORIES, REGIMES, hm, dateFr, picEasa, today, Qualif, addDays, addMonths } from './model';
 import { volsTries, seancesTriees, reglages, list } from './store';
-import { typeDe, totaux, grouper, reportsActifs, totauxVides, ajouterReport, Totaux, ajouter } from './stats';
+import { civilAussi, estCivil, typeDe, totaux, grouper, reportsActifs, totauxVides, ajouterReport, Totaux, ajouter } from './stats';
 import { alertesQualifs } from './alertes';
 
 export interface OptionsCarnet {
@@ -39,7 +39,7 @@ function piedSignature(doc: jsPDF, page: number) {
 
 function remarques(v: Vol): string {
   const r: string[] = [];
-  if (v.regime === 'militaire') r.push('MIL');
+  if (v.regime === 'militaire') r.push(civilAussi(v) ? 'MIL + civil' : 'MIL');
   if (v.categorie === 'ulm') r.push('ULM');
   if (v.fn.spic) r.push('SPIC ' + hm(v.fn.spic));
   if (v.fn.picus) r.push('PICUS ' + hm(v.fn.picus));
@@ -69,7 +69,7 @@ export function pdfCarnet(o: OptionsCarnet): Blob {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   let page = 0;
   const tous = volsTries();
-  const garder = (v: Vol) => o.categories.includes(v.categorie) && (o.militaire || v.regime !== 'militaire');
+  const garder = (v: Vol) => o.categories.includes(v.categorie) && (o.militaire || v.regime !== 'militaire' || civilAussi(v));
   for (const cat of o.categories) {
     const vols = tous.filter((v) => v.categorie === cat && garder(v) && (!o.du || (v.date && v.date >= o.du)) && (!o.au || (v.date && v.date <= o.au)));
     if (!vols.length) continue;
@@ -185,7 +185,7 @@ export function pdfReleve(o: OptionsReleve): Blob {
   const id = [`${[r.prenom, r.nom].filter(Boolean).join(' ')}`, r.licence ? `Licence ${r.licence} (${r.autorite})` : r.autorite, `Arrêté au ${dateFr(j)}`, o.objet ? `Objet : ${o.objet}` : ''].filter(Boolean);
   id.forEach((l, i) => doc.text(l, 14, 25 + i * 5));
   let y = 25 + id.length * 5 + 3;
-  const vols = volsTries().filter((v) => o.militaire || v.regime !== 'militaire');
+  const vols = volsTries().filter((v) => o.militaire || v.regime !== 'militaire' || civilAussi(v));
   const reps = reportsActifs().filter((x) => o.militaire || x.regime !== 'militaire');
   const tab = (titre: string, head: string[], body: any[][], note?: string) => {
     doc.setFont('helvetica', 'bold');
@@ -227,7 +227,9 @@ export function pdfReleve(o: OptionsReleve): Blob {
     const t = totaux(av);
     const turb = av.filter((v) => typeDe(v)?.turbine).reduce((a, v) => a + v.total, 0);
     tab('Avion : détail (vols enregistrés vol par vol)', ['Monopilote SE', 'Monopilote ME', 'Multipilote', 'Turbine', 'IFR', 'Nuit', 'SPIC', 'PICUS'], [[hm(t.se, '0:00'), hm(t.me, '0:00'), hm(t.mp, '0:00'), hm(turb, '0:00'), hm(t.ifr, '0:00'), hm(t.nuit, '0:00'), hm(t.spic, '0:00'), hm(t.picus, '0:00')]]);
-    tab('Avion : par régime', head, grouper(av, 'regime').map(([k, t]) => ligne(k, t)));
+    const avCiv = av.filter(estCivil), avMil = av.filter((v) => v.regime === 'militaire');
+    const typesDouble = [...new Set(av.filter(civilAussi).map((v) => v.typeCode))];
+    tab('Avion : par régime', head, [ligne('Civil EASA', totaux(avCiv)), ...(o.militaire ? [ligne('Militaire', totaux(avMil))] : [])], typesDouble.length ? `Les vols militaires sur ${typesDouble.join(', ')} (QT civile détenue) comptent à la fois en civil et en militaire : les deux lignes ne s'additionnent pas.` : undefined);
     tab("Avion : par type d'aéronef", head, grouper(av, 'typeCode').sort((a, b) => b[1].total - a[1].total).map(([k, t]) => ligne(k, t)));
     const p = (lib: string, du: string) => ligne(lib, totaux(av.filter((v) => v.date && v.date > du)));
     tab('Avion : activité récente', head, [p('90 derniers jours', addDays(j, -90)), p('12 derniers mois', addMonths(j, -12)), p('24 derniers mois', addMonths(j, -24))]);

@@ -6,6 +6,7 @@ import { typeDe } from './stats';
 export type Niveau = 'rouge' | 'orange' | 'vert' | 'gris';
 export interface Alerte {
   id: string;
+  unite?: string;
   groupe: string;
   niveau: Niveau;
   titre: string;
@@ -24,27 +25,47 @@ export interface ActionPeriodique {
   activeDepuis: (p: Reglages['profilMarine']) => string | null; // '' = toujours actif ; null = inactif
   regle45j?: boolean;
   note?: string;
+  unite: string;
+  perso?: boolean;
 }
 const toujours = () => '';
 export const ACTIONS: ActionPeriodique[] = [
-  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: "Conférence de survie + exercice d'évacuation + contrôle de connaissance particulière", mois: () => 12, activeDepuis: toujours },
-  { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
-  { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours },
-  { id: 'eqa-prevol', famille: 'EQA', nature: 'VOL', libelle: '1 visite PREVOL', mois: () => 1, activeDepuis: toujours },
-  { id: 'eqa-stdj', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de jour', mois: (p, d) => (p.fami && d >= p.fami ? 4 : 3), activeDepuis: toujours },
-  { id: 'eqa-stdn', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de nuit (PIL ENT / PIL OPS)', mois: () => 6, activeDepuis: (p) => (p.nuitStd ? '' : null) },
-  { id: 'eqa-nba', famille: 'EQA', nature: 'VOL', libelle: '1 navigation basse altitude', mois: () => 3, activeDepuis: toujours },
-  { id: 'eqa-gtp', famille: 'EQA', nature: 'VOL', libelle: '1 extinction / rallumage GTP', mois: () => 6, activeDepuis: toujours },
-  { id: 'eqa-train', famille: 'EQA', nature: 'VOL', libelle: '1 sortie du train en secours', mois: () => 12, activeDepuis: toujours },
-  { id: 'eqa-piste', famille: 'EQA', nature: 'VOL', libelle: 'Piste limitative : 1 percée, 1 atterrissage, 1 décollage', mois: () => 4, activeDepuis: (p) => p.pisteCourte || null },
-  { id: 'eqa-ifr', famille: 'EQA', nature: 'VOL', libelle: '1 vol IFR supervisé (examen CVI)', mois: () => 12, activeDepuis: toujours },
-  { id: 'eqa-ped', famille: 'EQA', nature: 'VOL', libelle: 'Vol de standardisation pédagogique avec instructeur CEFAé / ATO', mois: () => 12, activeDepuis: toujours },
-  { id: 'epa-conf', famille: 'EPA', nature: 'SOL', libelle: '1 conférence sécurité / aviation', mois: () => 4, activeDepuis: toujours, regle45j: true },
-  { id: 'epa-nba', famille: 'EPA', nature: 'VOL', libelle: '1 navigation basse altitude OU 1 vol mixte (CAM/CAG)', mois: () => 6, activeDepuis: toujours },
-  { id: 'epa-ifretr', famille: 'EPA', nature: 'VOL', libelle: "1 IFR à l'étranger (procédure anglaise)", mois: () => 6, activeDepuis: toujours },
-  { id: 'epa-af', famille: 'EPA', nature: 'VOL', libelle: '1 procédure atterrissage forcé simulé', mois: () => 6, activeDepuis: toujours },
-  { id: 'epa-groupe', famille: 'EPA', nature: 'VOL', libelle: '1 vol de groupe (équipier / leader)', mois: () => 6, activeDepuis: (p) => p.volGroupe || null },
+  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: "Conférence de survie + exercice d'évacuation + contrôle de connaissance particulière", mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, unite: '28F', note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
+  { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-prevol', famille: 'EQA', nature: 'VOL', libelle: '1 visite PREVOL', mois: () => 1, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-stdj', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de jour', mois: (p, d) => (p.fami && d >= p.fami ? 4 : 3), activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-stdn', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de nuit (PIL ENT / PIL OPS)', mois: () => 6, activeDepuis: (p) => (p.nuitStd ? '' : null), unite: '28F' },
+  { id: 'eqa-nba', famille: 'EQA', nature: 'VOL', libelle: '1 navigation basse altitude', mois: () => 3, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-gtp', famille: 'EQA', nature: 'VOL', libelle: '1 extinction / rallumage GTP', mois: () => 6, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-train', famille: 'EQA', nature: 'VOL', libelle: '1 sortie du train en secours', mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-piste', famille: 'EQA', nature: 'VOL', libelle: 'Piste limitative : 1 percée, 1 atterrissage, 1 décollage', mois: () => 4, activeDepuis: (p) => p.pisteCourte || null, unite: '28F' },
+  { id: 'eqa-ifr', famille: 'EQA', nature: 'VOL', libelle: '1 vol IFR supervisé (examen CVI)', mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-ped', famille: 'EQA', nature: 'VOL', libelle: 'Vol de standardisation pédagogique avec instructeur CEFAé / ATO (FAMI)', mois: () => 12, activeDepuis: (p) => p.fami || null, unite: '28F' },
+  { id: 'epa-conf', famille: 'EPA', nature: 'SOL', libelle: '1 conférence sécurité / aviation', mois: () => 4, activeDepuis: toujours, regle45j: true, unite: '28F' },
+  { id: 'epa-nba', famille: 'EPA', nature: 'VOL', libelle: '1 navigation basse altitude OU 1 vol mixte (CAM/CAG)', mois: () => 6, activeDepuis: toujours, unite: '28F' },
+  { id: 'epa-ifretr', famille: 'EPA', nature: 'VOL', libelle: "1 IFR à l'étranger (procédure anglaise)", mois: () => 6, activeDepuis: toujours, unite: '28F' },
+  { id: 'epa-af', famille: 'EPA', nature: 'VOL', libelle: '1 procédure atterrissage forcé simulé', mois: () => 6, activeDepuis: toujours, unite: '28F' },
+  { id: 'epa-groupe', famille: 'EPA', nature: 'VOL', libelle: '1 vol de groupe (équipier / leader)', mois: () => 6, activeDepuis: (p) => p.volGroupe || null, unite: '28F' },
 ];
+
+export const UNITES = ['28F', '24F', '57S', '21F/23F', 'EAT', '50S'];
+
+// Toutes les actions connues (28F intégrées + actions ajoutées par le pilote pour les autres unités)
+export function toutesActions(): ActionPeriodique[] {
+  const perso = (reglages().actionsPerso || []).map((a): ActionPeriodique => ({
+    id: a.id, famille: a.famille, nature: a.nature, libelle: a.libelle, unite: a.unite, perso: true,
+    mois: () => a.mois, activeDepuis: toujours, regle45j: a.mois === 4 && a.famille === 'EPA',
+  }));
+  return [...ACTIONS, ...perso];
+}
+// Actions suivies : unités cochées, compétences activées
+export function actionsSuivies(): ActionPeriodique[] {
+  const p = reglages().profilMarine;
+  if (!p.actif) return [];
+  const u = p.unites?.length ? p.unites : ['28F'];
+  return toutesActions().filter((a) => u.includes(a.unite) && a.activeDepuis(p) !== null);
+}
 
 export function realisationsDe(actionId: string): string[] {
   const dates = new Set<string>();
@@ -77,7 +98,7 @@ export function alertesMarine(j = today()): Alerte[] {
   const p = reg.profilMarine;
   if (!p.actif) return [];
   const out: Alerte[] = [];
-  for (const a of ACTIONS) {
+  for (const a of actionsSuivies()) {
     const depuis = a.activeDepuis(p);
     if (depuis === null) continue;
     if (depuis && depuis > j) continue;
@@ -85,7 +106,7 @@ export function alertesMarine(j = today()): Alerte[] {
     // Préavis : on passe en orange dès le mois de l'échéance.
     let niveau: Niveau = !echeance ? 'rouge' : j > echeance ? 'rouge' : j >= echeance.slice(0, 8) + '01' ? 'orange' : 'vert';
     out.push({
-      id: a.id, groupe: a.famille, niveau,
+      id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
       detail: (derniere ? `Fait le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : ''),
       echeance,

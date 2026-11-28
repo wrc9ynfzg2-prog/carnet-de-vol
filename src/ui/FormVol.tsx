@@ -3,7 +3,7 @@ import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go } from '.
 import { get, list, put, remove, saveWithJournal, reglages } from '../store';
 import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId } from '../model';
 import { calcNuit, searchAd, findAd, Ad } from '../aero';
-import { ACTIONS, ActionPeriodique } from '../alertes';
+import { actionsSuivies, ActionPeriodique } from '../alertes';
 
 function actionActive(a: ActionPeriodique) {
   const d = a.activeDepuis(reglages().profilMarine);
@@ -204,8 +204,8 @@ export function FormVol({ id }: { id: string }) {
       {militaire && (
         <Card title="EQA / EPA réalisés pendant ce vol">
           <div class="checks">
-            {ACTIONS.filter((a) => a.nature === 'VOL' && actionActive(a)).map((a) => (
-              <Toggle value={v.actions.includes(a.id)} label={`${a.famille} · ${a.libelle}`} onChange={(b) => maj({ actions: b ? [...v.actions, a.id] : v.actions.filter((x) => x !== a.id) })} />
+            {actionsSuivies().filter((a) => a.nature === 'VOL' && actionActive(a)).map((a) => (
+              <Toggle value={v.actions.includes(a.id)} label={`${a.unite} ${a.famille} · ${a.libelle}`} onChange={(b) => maj({ actions: b ? [...v.actions, a.id] : v.actions.filter((x) => x !== a.id) })} />
             ))}
           </div>
         </Card>
@@ -310,6 +310,7 @@ export function TypeFields({ t, s, nouveau }: { t: TypeAvion; s: (p: Partial<Typ
         <Toggle value={t.rg} onChange={(b) => s({ rg: b })} label="Train rentrant (RG)" />
         <Toggle value={t.vp} onChange={(b) => s({ vp: b })} label="Pas variable (VP)" />
         <Toggle value={t.slpc} onChange={(b) => s({ slpc: b })} label="SLPC" />
+        <Toggle value={!!t.civilAussi} onChange={(b) => s({ civilAussi: b })} label="Vols militaires comptés aussi en civil (QT civile détenue)" />
       </div>
     </>
   );

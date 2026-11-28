@@ -58,6 +58,7 @@ nav.side .badge { position: static; margin-left: auto; }
 .btn.small { padding: 5px 10px; min-height: 32px; font-size: 13.5px; }
 .btn.block { width: 100%; margin-top: 10px; }
 .btn:disabled { opacity: 0.6; }
+.link.danger { color: var(--rouge); display: block; margin-top: 6px; }
 .link { background: none; border: none; color: var(--accent); font: inherit; padding: 0; cursor: pointer; }
 
 input, select, textarea { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; width: 100%; min-height: 42px; }
@@ -220,16 +221,12 @@ svg.map { display: block; width: 100%; height: auto; cursor: grab; }
 .jauge { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 10px 12px; text-align: center; }
 .jauges.petit .jauge { border: none; padding: 0; }
 .jauge svg { width: 100%; max-width: 260px; display: block; margin: 0 auto; }
-.jauge .zone { fill: none; stroke-width: 12; }
-.jauge .zone.rouge { stroke: var(--rouge); }
-.jauge .zone.orange { stroke: var(--orange); }
-.jauge .zone.vert { stroke: var(--vert); }
-.jauge .tick { stroke: var(--muted); stroke-width: 1.5; }
-.jauge .tl { font-size: 9px; fill: var(--muted); text-anchor: middle; }
-.jauge .aiguille { transform-origin: 100px 100px; transition: transform 1.2s cubic-bezier(.2,.9,.3,1.15); }
-.jauge .aiguille polygon { fill: var(--ink); }
-.jauge .moyeu { fill: var(--ink); }
-.jauge .val { font-size: 21px; font-weight: 800; text-anchor: middle; }
+.jauge svg { max-width: 170px; }
+.jauges.petit .jauge svg { max-width: 130px; }
+.jauge .fond { fill: none; stroke: var(--line); stroke-width: 12; }
+.jauge .valeur { fill: none; stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 1.3s cubic-bezier(.25,.8,.3,1), stroke .4s; }
+.jauge .val { font-size: 24px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.jauge .sub { font-size: 11px; fill: var(--muted); text-anchor: middle; }
 .jauge .jt { font-weight: 700; font-size: 16px; margin-top: 2px; }
 .jauge .jd { font-size: 12.5px; color: var(--muted); }
 

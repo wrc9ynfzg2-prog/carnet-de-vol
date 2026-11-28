@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { Card, Field, HmInput, Select, Toggle, go } from './kit';
 import { seancesTriees, get, saveWithJournal, remove, list, reglages } from '../store';
 import { Seance, hm, dateFr, newId, today, REGIMES, Regime } from '../model';
-import { ACTIONS } from '../alertes';
+import { actionsSuivies } from '../alertes';
 
 export function Seances() {
   const s = seancesTriees().reverse();
@@ -60,7 +60,7 @@ export function FormSeance({ id }: { id: string }) {
       {s.regime === 'militaire' && reglages().profilMarine.actif && (
         <Card title="EQA / EPA réalisés pendant la séance">
           <div class="checks">
-            {ACTIONS.filter((a) => a.activeDepuis(reglages().profilMarine) !== null).map((a) => <Toggle value={s.actions.includes(a.id)} label={`${a.famille} · ${a.libelle}`} onChange={(b) => m({ actions: b ? [...s.actions, a.id] : s.actions.filter((x) => x !== a.id) })} />)}
+            {actionsSuivies().map((a) => <Toggle value={s.actions.includes(a.id)} label={`${a.unite} ${a.famille} · ${a.libelle}`} onChange={(b) => m({ actions: b ? [...s.actions, a.id] : s.actions.filter((x) => x !== a.id) })} />)}
           </div>
         </Card>
       )}

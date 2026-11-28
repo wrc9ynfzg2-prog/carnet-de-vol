@@ -27,13 +27,24 @@ export function regimesPresents(): Record<string, string> {
   return Object.fromEntries(Object.entries(REGIMES).filter(([k]) => s.has(k as Regime)));
 }
 
+// Vol militaire sur un type où le pilote détient la QT civile : compté en civil ET en militaire
+export function civilAussi(v: Vol): boolean {
+  return v.regime === 'militaire' && !!typeDe(v)?.civilAussi;
+}
+export function estCivil(v: Vol): boolean {
+  return v.regime === 'civil' || civilAussi(v);
+}
+export function matchRegimes(v: Vol, regs: Regime[]): boolean {
+  return !regs.length || regs.includes(v.regime) || (regs.includes('civil') && civilAussi(v));
+}
+
 export function filtrer(vols: Vol[], f: Filtre): Vol[] {
   const t = f.texte.trim().toUpperCase();
   return vols.filter((v) => {
     if (f.du && (!v.date || v.date < f.du)) return false;
     if (f.au && (!v.date || v.date > f.au)) return false;
     if (f.categories.length && !f.categories.includes(v.categorie)) return false;
-    if (f.regimes.length && !f.regimes.includes(v.regime)) return false;
+    if (!matchRegimes(v, f.regimes)) return false;
     if (f.typeCode && v.typeCode !== f.typeCode) return false;
     if (f.immat && v.immat !== f.immat) return false;
     if (f.affectation && v.affectation !== f.affectation) return false;
@@ -135,7 +146,7 @@ export function cle(v: Vol, d: Dimension): string {
   const ty = typeDe(v);
   switch (d) {
     case 'categorie': return CATEGORIES[v.categorie];
-    case 'regime': return REGIMES[v.regime];
+    case 'regime': return civilAussi(v) ? 'Militaire + civil (QT civile)' : REGIMES[v.regime];
     case 'typeCode': return v.typeCode || '—';
     case 'immat': return v.immat || '—';
     case 'affectation': return v.affectation || '—';

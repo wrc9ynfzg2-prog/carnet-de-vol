@@ -110,6 +110,7 @@ export interface TypeAvion extends Base {
   rg: boolean;
   vp: boolean;
   slpc: boolean;
+  civilAussi?: boolean; // vols militaires comptés aussi en civil (QT civile détenue sur ce type)
 }
 
 export interface Aeronef extends Base {
@@ -179,8 +180,19 @@ export interface Reglages extends Base {
     volGroupe: string;
     pisteCourte: string;
     nuitStd: boolean; // PIL ENT / PIL OPS seulement
+    unites: string[]; // unités dont les EQA / EPA sont suivis
   };
+  actionsPerso: ActionPerso[];
   heureLocale: boolean;
+}
+
+export interface ActionPerso {
+  id: string;
+  unite: string;
+  famille: 'EQA' | 'EPA';
+  nature: 'SOL' | 'VOL';
+  libelle: string;
+  mois: number;
 }
 
 export type Collection = 'vols' | 'seances' | 'types' | 'aeronefs' | 'terrains' | 'reports' | 'qualifs' | 'realisations' | 'reglages';
@@ -209,7 +221,8 @@ export function newVol(): Vol {
 export function defaultReglages(): Reglages {
   return {
     id: 'reglages', updatedAt: 0, nom: '', prenom: '', adresse: '', naissance: '', licence: '', autorite: 'DGAC (France)',
-    profilMarine: { actif: true, fami: '', volGroupe: '', pisteCourte: '', nuitStd: false },
+    profilMarine: { actif: true, fami: '', volGroupe: '', pisteCourte: '', nuitStd: false, unites: ['28F'] },
+    actionsPerso: [],
     heureLocale: false,
   };
 }
