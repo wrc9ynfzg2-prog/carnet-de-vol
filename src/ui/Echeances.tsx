@@ -77,12 +77,8 @@ export function Echeances() {
 function Marine() {
   const reg = reglages();
   const p = reg.profilMarine;
-  const [date, setDate] = useState(today());
   const al = alertesMarine();
   const [ouvert, setOuvert] = useState<string | null>(null);
-  async function fait(action: string) {
-    await put('realisations', { id: newId('r'), updatedAt: 0, action, date, note: '' } as Realisation);
-  }
   return (
     <>
       <div class="jauges">
@@ -93,8 +89,7 @@ function Marine() {
         <p class="muted">
           PIL CONF{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}
         </p>
-        <p class="hint">Validité jusqu'à la fin du mois de l'échéance. EPA à 4 mois : renouvelables dans les 45 jours avant la fin, échéance initiale conservée. Les actions se cochent dans chaque vol militaire, ou ici avec la date.</p>
-        <Field label="Date de réalisation pour les boutons « Fait »"><input type="date" value={date} onInput={(e) => setDate((e.target as HTMLInputElement).value)} /></Field>
+        <p class="hint">Validité jusqu'à la fin du mois de l'échéance. EPA à 4 mois : renouvelables dans les 45 jours avant la fin, échéance initiale conservée. Chaque action peut être enregistrée ici à la date de ton choix, ou cochée dans un vol militaire.</p>
       </Card>
       {(['EQA', 'EPA'] as const).map((fam) => (
         <Card title={fam}>
@@ -112,8 +107,8 @@ function Marine() {
                     {ouvert === a.id && <Historique action={a.id} />}
                   </div>
                   <div class="col">
-                    <button class="btn small primary" onClick={() => fait(a.id)}>Fait</button>
-                    <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>{hist.length} ⌄</button>
+                    <Saisie action={a.id} />
+                    <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>Historique ({hist.length}) {ouvert === a.id ? '⌃' : '⌄'}</button>
                   </div>
                 </li>
               );
@@ -125,12 +120,35 @@ function Marine() {
   );
 }
 
+// Date de réalisation propre à chaque EQA / EPA
+function Saisie({ action }: { action: string }) {
+  const [date, setDate] = useState(today());
+  const [ok, setOk] = useState(false);
+  async function enregistrer() {
+    if (!date) return;
+    await put('realisations', { id: newId('r'), updatedAt: 0, action, date, note: '' } as Realisation);
+    setOk(true);
+    setTimeout(() => setOk(false), 1500);
+  }
+  return (
+    <div class="saisie">
+      <input type="date" value={date} max={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />
+      <button class="btn small primary" onClick={enregistrer}>{ok ? '✓' : 'Fait le'}</button>
+    </div>
+  );
+}
+
 function Historique({ action }: { action: string }) {
   const rs = list<Realisation>('realisations').filter((r) => r.action === action).sort((a, b) => b.date.localeCompare(a.date));
   const vols = realisationsDe(action).filter((d) => !rs.some((r) => r.date === d));
   return (
     <ul class="hist">
-      {rs.map((r) => <li>{dateFr(r.date)} <button class="link" onClick={() => remove('realisations', r.id)}>retirer</button></li>)}
+      {rs.map((r) => (
+        <li>
+          <input type="date" class="mini" value={r.date} onChange={(e) => { const d = (e.target as HTMLInputElement).value; if (d) put('realisations', { ...r, date: d } as Realisation); }} />{' '}
+          <button class="link" onClick={() => confirm(`Retirer la réalisation du ${dateFr(r.date)} ?`) && remove('realisations', r.id)}>retirer</button>
+        </li>
+      ))}
       {vols.map((d) => <li>{dateFr(d)} <span class="muted">(coché dans un vol)</span></li>)}
       {!rs.length && !vols.length && <li class="muted">Aucune réalisation enregistrée.</li>}
     </ul>

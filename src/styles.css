@@ -232,3 +232,10 @@ svg.map { display: block; width: 100%; height: auto; cursor: grab; }
 .jauge .val { font-size: 21px; font-weight: 800; text-anchor: middle; }
 .jauge .jt { font-weight: 700; font-size: 16px; margin-top: 2px; }
 .jauge .jd { font-size: 12.5px; color: var(--muted); }
+
+.saisie { display: flex; gap: 6px; align-items: center; }
+.saisie input[type='date'] { width: 150px; min-height: 34px; padding: 4px 8px; font-size: 15px; }
+.saisie .btn { white-space: nowrap; min-width: 70px; }
+input.mini { width: 150px; min-height: 32px; padding: 3px 8px; font-size: 14px; display: inline-block; }
+.hist li { margin: 4px 0; }
+@media (max-width: 600px) { .alertes li:has(.saisie) { flex-wrap: wrap; } .alertes li .col:has(.saisie) { width: 100%; padding-left: 21px; } }
