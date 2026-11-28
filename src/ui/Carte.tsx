@@ -14,7 +14,7 @@ const etat = { f: filtreVide(), vue: 'mes' };
 // Fonds de carte gratuits (attribution obligatoire, affichée en bas à droite)
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const FONDS: Record<string, () => L.TileLayer> = {
-  Plan: () => L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`, subdomains: 'abcd', maxZoom: 19 }),
+  Plan: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Fond &copy; Esri, HERE, Garmin, &copy; OpenStreetMap', maxZoom: 19 }),
   OpenStreetMap: () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: OSM, maxZoom: 19 }),
   Satellite: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Imagerie &copy; Esri, Maxar, Earthstar Geographics', maxZoom: 19 }),
   Relief: () => L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: `${OSM}, SRTM &copy; <a href="https://opentopomap.org">OpenTopoMap</a>`, subdomains: 'abc', maxZoom: 17 }),
