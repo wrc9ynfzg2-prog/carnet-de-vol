@@ -7,7 +7,7 @@ import { telecharger } from '../sauvegarde';
 
 const COLS: [keyof Totaux, string, boolean][] = [
   ['nb', 'Vols', false], ['total', 'Total', true], ['picEasa', 'PIC EASA', true], ['spic', 'dont SPIC', true], ['copi', 'Copilote', true], ['dual', 'Double', true], ['instr', 'Instructeur', true],
-  ['nuit', 'Nuit', true], ['ifr', 'IFR', true], ['se', 'Mono SE', true], ['me', 'Mono ME', true], ['mp', 'Multipilote', true], ['attJour', 'Att. jour', false], ['attNuit', 'Att. nuit', false], ['approches', 'Approches', false],
+  ['nuit', 'Nuit', true], ['ifr', 'IFR', true], ['se', 'Mono SE', true], ['me', 'Mono ME', true], ['mp', 'Multipilote', true], ['attJour', 'Att. jour', false], ['attNuit', 'Att. nuit', false], ['approches', 'Approches', false], ['tag', 'TAG', false], ['rdg', 'Remises de gaz', false],
 ];
 const etatMem = { f: filtreVide(), dim: 'typeCode' as Dimension, dim2: '' as Dimension | '', tri: 'total' as keyof Totaux, periode: 'tout' };
 

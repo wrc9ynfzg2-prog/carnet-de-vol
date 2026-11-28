@@ -176,16 +176,23 @@ export function FormVol({ id }: { id: string }) {
         </div>
       </Card>
 
-      <Card title="Conditions et atterrissages">
+      <Card title="Conditions">
         <div class="grid">
           <Field label="Nuit"><div class="row"><HmInput value={v.nuit} onChange={(m) => { setAutoNuit(false); maj({ nuit: m }); }} /><button type="button" class="btn small" onClick={proposerNuit}>Calculer</button></div></Field>
           <Field label="IFR"><div class="row"><HmInput value={v.ifr} onChange={(m) => maj({ ifr: m })} /><button type="button" class="btn small" onClick={() => maj({ ifr: v.total })}>= total</button></div></Field>
-          <Field label="Décollages jour"><NumInput value={v.decJour} onChange={(n) => { setAutoNuit(false); maj({ decJour: n }); }} /></Field>
-          <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => { setAutoNuit(false); maj({ decNuit: n }); }} /></Field>
-          <Field label="Atterrissages jour"><NumInput value={v.attJour} onChange={(n) => { setAutoNuit(false); maj({ attJour: n }); }} /></Field>
-          <Field label="Atterrissages nuit"><NumInput value={v.attNuit} onChange={(n) => { setAutoNuit(false); maj({ attNuit: n }); }} /></Field>
         </div>
         {msg && <p class="hint">{msg}</p>}
+      </Card>
+
+      <Card title="Décollages, atterrissages et approches">
+        <div class="grid">
+          <Field label="Décollages jour"><NumInput value={v.decJour} onChange={(n) => { setAutoNuit(false); maj({ decJour: n }); }} /></Field>
+          <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => { setAutoNuit(false); maj({ decNuit: n }); }} /></Field>
+          <Field label="LDG jour (atterrissages)"><NumInput value={v.attJour} onChange={(n) => { setAutoNuit(false); maj({ attJour: n }); }} /></Field>
+          <Field label="LDG nuit (atterrissages)"><NumInput value={v.attNuit} onChange={(n) => { setAutoNuit(false); maj({ attNuit: n }); }} /></Field>
+          <Field label="TAG (touchers)"><NumInput value={v.tag || 0} onChange={(n) => maj({ tag: n })} /></Field>
+          <Field label="Remises de gaz"><NumInput value={v.rdg || 0} onChange={(n) => maj({ rdg: n })} /></Field>
+        </div>
         <Approches v={v} set={(a) => maj({ approches: a })} />
         <Toggle value={plus} onChange={setPlus} label="Champs complémentaires (FAA, planeur, remorquage)" />
         {plus && (
@@ -259,20 +266,43 @@ function TerrainField(p: { label: string; value: string; onChange: (s: string) =
   );
 }
 
+const TYPES_APP = ['ILS', 'LOC', 'VOR', 'VOR/DME', 'NDB', 'TACAN', 'RNP LNAV', 'RNP LNAV/VNAV', 'RNP LPV', 'PAR', 'SRA', 'Circling', 'N-1 (moteur en panne)'];
+
 function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {
+  const [oui, setOui] = useState(v.approches.length > 0);
+  const maj = (i: number, p: Partial<Vol['approches'][number]>) => set(v.approches.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
     <div class="approches">
-      <div class="lbl">Approches aux instruments {v.regime === 'militaire' ? '(comptent pour l\'EQA « 3 approches dont 1 en 2D » ; ajoute 2D ou 3D si le type n\'est pas reconnu)' : ''}</div>
-      {v.approches.map((a, i) => (
-        <div class="row">
-          <input list="apptypes" value={a.type} placeholder="ILS, RNP, VOR…" onInput={(e) => set(v.approches.map((x, j) => (j === i ? { ...x, type: (e.target as HTMLInputElement).value } : x)))} />
-          <span class={'cl ' + (classeApproche(a.type) || 'nc')} title="2D : sans guidage vertical · 3D : avec guidage vertical">{classeApproche(a.type) || '?'}</span>
-          <NumInput value={a.nb} onChange={(n) => set(v.approches.map((x, j) => (j === i ? { ...x, nb: n } : x)))} />
-          <button type="button" class="btn small" onClick={() => set(v.approches.filter((_, j) => j !== i))}>✕</button>
-        </div>
-      ))}
-      <datalist id="apptypes">{['ILS (3D)', 'LOC (2D)', 'RNP LNAV (2D)', 'RNP LNAV/VNAV (3D)', 'RNP LPV (3D)', 'VOR (2D)', 'NDB (2D)', 'TACAN (2D)', 'PAR (3D)', 'SRA (2D)', 'Circling (2D)', 'N-1 (moteur en panne)'].map((x) => <option value={x} />)}</datalist>
-      <button type="button" class="btn small" onClick={() => set([...v.approches, { type: '', nb: 1 }])}>+ Approche</button>
+      <Toggle value={oui} label="Approches aux instruments" onChange={(b) => { setOui(b); if (b && !v.approches.length) set([{ type: 'ILS', nb: 1 }]); if (!b) set([]); }} />
+      {oui && (
+        <>
+          {v.approches.map((a, i) => {
+            const force = (a.type.match(/\b([23]D)\s*$/i) || [])[1]?.toUpperCase() as '2D' | '3D' | undefined;
+            const base = a.type.replace(/\s*\b[23]D\s*$/i, '').trim();
+            const connu = TYPES_APP.includes(base);
+            const cl = classeApproche(a.type);
+            const avec = (b: string, f?: string) => (f ? `${b} ${f}` : b).trim();
+            return (
+              <div class="row ligne-app">
+                <select value={connu ? base : '__autre'} onChange={(e) => { const t = (e.target as HTMLSelectElement).value; maj(i, { type: t === '__autre' ? avec('Autre', force) : avec(t, force) }); }}>
+                  {TYPES_APP.map((t) => <option value={t}>{t}{classeApproche(t) ? ` (${classeApproche(t)})` : ''}</option>)}
+                  <option value="__autre">Autre…</option>
+                </select>
+                {!connu && <input class="autre" value={base === 'Autre' ? '' : base} placeholder="Type d'approche" onInput={(e) => maj(i, { type: avec((e.target as HTMLInputElement).value || 'Autre', force) })} />}
+                <div class="seg mini2">
+                  {(['2D', '3D'] as const).map((c) => (
+                    <button type="button" class={cl === c ? 'on' : ''} onClick={() => maj(i, { type: avec(base, force === c ? undefined : c) })}>{c}</button>
+                  ))}
+                </div>
+                <NumInput value={a.nb} onChange={(n) => maj(i, { nb: n })} min={1} />
+                <button type="button" class="btn small" onClick={() => set(v.approches.filter((_, j) => j !== i))}>✕</button>
+              </div>
+            );
+          })}
+          <button type="button" class="btn small" onClick={() => set([...v.approches, { type: 'ILS', nb: 1 }])}>+ Approche</button>
+          {v.regime === 'militaire' && <p class="hint">Ces approches comptent pour l'EQA « 3 approches dont 1 en 2D ». 2D et 3D sont déduits du type, tu peux les forcer avec les boutons.</p>}
+        </>
+      )}
     </div>
   );
 }

@@ -79,11 +79,13 @@ export interface Totaux {
   attJour: number;
   attNuit: number;
   approches: number;
+  tag: number;
+  rdg: number;
   remorques: number;
   lancements: number;
 }
 export function totauxVides(): Totaux {
-  return { nb: 0, total: 0, se: 0, me: 0, mp: 0, pic: 0, spic: 0, picus: 0, copi: 0, dual: 0, instr: 0, picEasa: 0, nuit: 0, ifr: 0, imcReel: 0, imcSimule: 0, decJour: 0, decNuit: 0, attJour: 0, attNuit: 0, approches: 0, remorques: 0, lancements: 0 };
+  return { nb: 0, total: 0, se: 0, me: 0, mp: 0, pic: 0, spic: 0, picus: 0, copi: 0, dual: 0, instr: 0, picEasa: 0, nuit: 0, ifr: 0, imcReel: 0, imcSimule: 0, decJour: 0, decNuit: 0, attJour: 0, attNuit: 0, approches: 0, tag: 0, rdg: 0, remorques: 0, lancements: 0 };
 }
 export function typeDe(v: Vol): TypeAvion | undefined {
   return get<TypeAvion>('types', v.typeCode);
@@ -111,6 +113,8 @@ export function ajouter(t: Totaux, v: Vol) {
   t.attJour += v.attJour;
   t.attNuit += v.attNuit;
   t.approches += v.approches.reduce((a, b) => a + (b.nb || 0), 0);
+  t.tag += v.tag || 0;
+  t.rdg += v.rdg || 0;
   t.remorques += v.remorques;
   t.lancements += v.nbLancements;
 }

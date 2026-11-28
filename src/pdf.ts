@@ -46,6 +46,8 @@ function remarques(v: Vol): string {
   if (v.demiJournee && !v.depTime) r.push(v.demiJournee);
   const app = v.approches.map((a) => `${a.nb} ${a.type}`).join(', ');
   if (app) r.push('App. ' + app);
+  if (v.tag) r.push(`TAG ${v.tag}`);
+  if (v.rdg) r.push(`RDG ${v.rdg}`);
   if (v.remorques) r.push(v.remorques + ' remorqué(s)');
   if (v.nbLancements) r.push(v.nbLancements + ' lanc. ' + (v.lancement || ''));
   if (v.remarques) r.push(v.remarques);
@@ -266,11 +268,11 @@ function csv(rows: any[][]) {
 }
 export function csvVols(vols: Vol[]): string {
   return csv([
-    ['date', 'depart', 'heure_dep_utc', 'arrivee', 'heure_arr_utc', 'demi_journee', 'type', 'immatriculation', 'categorie', 'regime', 'affectation', 'cdb', 'total', 'se', 'me', 'multipilote', 'pic', 'spic', 'picus', 'copilote', 'double', 'instructeur', 'nuit', 'ifr', 'imc_reel', 'imc_simule', 'dec_jour', 'dec_nuit', 'att_jour', 'att_nuit', 'approches', 'remorques', 'lancements', 'remarques'],
+    ['date', 'depart', 'heure_dep_utc', 'arrivee', 'heure_arr_utc', 'demi_journee', 'type', 'immatriculation', 'categorie', 'regime', 'affectation', 'cdb', 'total', 'se', 'me', 'multipilote', 'pic', 'spic', 'picus', 'copilote', 'double', 'instructeur', 'nuit', 'ifr', 'imc_reel', 'imc_simule', 'dec_jour', 'dec_nuit', 'att_jour', 'att_nuit', 'tag', 'remises_gaz', 'approches', 'remorques', 'lancements', 'remarques'],
     ...vols.map((v) => {
       const ty = typeDe(v);
       const mp = ty?.equipage === 'MP', me = ty?.moteurs === 'ME';
-      return [v.date, v.dep, v.depTime, v.arr, v.arrTime, v.demiJournee, v.typeCode, v.immat, CATEGORIES[v.categorie], REGIMES[v.regime], v.affectation, v.cdb, hm(v.total), !mp && !me ? hm(v.total) : '', !mp && me ? hm(v.total) : '', mp ? hm(v.total) : '', hm(v.fn.pic), hm(v.fn.spic), hm(v.fn.picus), hm(v.fn.copi), hm(v.fn.dual), hm(v.fn.instr), hm(v.nuit), hm(v.ifr), hm(v.imcReel), hm(v.imcSimule), v.decJour, v.decNuit, v.attJour, v.attNuit, v.approches.map((a) => a.nb + ' ' + a.type).join(', '), v.remorques || '', v.nbLancements || '', v.remarques];
+      return [v.date, v.dep, v.depTime, v.arr, v.arrTime, v.demiJournee, v.typeCode, v.immat, CATEGORIES[v.categorie], REGIMES[v.regime], v.affectation, v.cdb, hm(v.total), !mp && !me ? hm(v.total) : '', !mp && me ? hm(v.total) : '', mp ? hm(v.total) : '', hm(v.fn.pic), hm(v.fn.spic), hm(v.fn.picus), hm(v.fn.copi), hm(v.fn.dual), hm(v.fn.instr), hm(v.nuit), hm(v.ifr), hm(v.imcReel), hm(v.imcSimule), v.decJour, v.decNuit, v.attJour, v.attNuit, v.tag || '', v.rdg || '', v.approches.map((a) => a.nb + ' ' + a.type).join(', '), v.remorques || '', v.nbLancements || '', v.remarques];
     }),
   ]);
 }

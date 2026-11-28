@@ -102,8 +102,6 @@ input[type='file'] { background: none; border: none; padding: 8px 0; }
 .sugg li { padding: 9px 8px; border-radius: 7px; cursor: pointer; font-size: 14px; }
 .sugg li:hover { background: var(--bg); }
 .approches { margin: 6px 0; }
-.approches .row input { flex: 2; }
-.approches .stepper { flex: 1.3; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .tile { background: var(--navy); color: #fff; border-radius: var(--r); padding: 12px 14px; }
@@ -242,3 +240,10 @@ input.mini { width: 150px; min-height: 32px; padding: 3px 8px; font-size: 14px; 
 select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; display: inline-block; }
 .cl { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--line); }
 .cl.nc { color: var(--orange); }
+.row.ligne-app { flex-wrap: wrap; align-items: center; row-gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.row.ligne-app > select { flex: 1 1 150px; }
+.row.ligne-app > input.autre { flex: 1 1 120px; }
+.row.ligne-app > .seg { flex: 0 0 auto; }
+.row.ligne-app > .stepper { flex: 0 0 124px; }
+.row.ligne-app > .stepper input { width: 44px; }
+.row.ligne-app > .btn { flex: 0 0 auto; }

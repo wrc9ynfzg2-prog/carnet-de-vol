@@ -105,20 +105,24 @@ export function approchesDatees(actionId: string): ApprocheDatee[] {
 
 export function echeanceAction(a: ActionPeriodique, p: Reglages['profilMarine']): { derniere?: string; echeance?: string; detail?: string } {
   if (a.compteur) {
-    // Faite à la date d d'une approche quand, sur le mois glissant qui se termine à d, on compte au moins
-    // nb approches dont min2D en 2D. Valable jusqu'à la fin du mois de (d + validité).
+    // Mois calendaire : l'EQA est acquis le mois M dès que, dans ce mois, on compte au moins nb approches
+    // dont min2D en 2D. Il est alors valable jusqu'à la fin du mois M + validité (ex. fait en décembre,
+    // valable jusqu'au 31 janvier ; sans les 3 approches en décembre, plus en règle au 1er janvier).
     const apps = approchesDatees(a.id);
     let fait: string | undefined;
-    for (const x of apps) {
-      const fen = apps.filter((y) => y.date > addMonths(x.date, -1) && y.date <= x.date);
-      if (fen.length >= a.compteur.nb && fen.filter((y) => y.type === '2D').length >= a.compteur.min2D) fait = x.date;
+    const parMois = new Map<string, ApprocheDatee[]>();
+    for (const x of apps) { const m = x.date.slice(0, 7); parMois.set(m, [...(parMois.get(m) || []), x]); }
+    for (const [, l] of parMois) {
+      let n = 0, n2 = 0;
+      for (const x of l) { n++; if (x.type === '2D') n2++; if (n >= a.compteur.nb && n2 >= a.compteur.min2D) { if (!fait || x.date > fait) fait = x.date; break; } }
     }
     const j = today();
-    const recentes = apps.filter((y) => y.date > addMonths(j, -1) && y.date <= j);
-    const n2 = recentes.filter((y) => y.type === '2D').length;
+    const ceMois = parMois.get(j.slice(0, 7)) || [];
+    const n2 = ceMois.filter((y) => y.type === '2D').length;
+    const okMois = ceMois.length >= a.compteur.nb && n2 >= a.compteur.min2D;
     return {
       derniere: fait, echeance: fait ? endOfMonth(addMonths(fait, a.mois(p, fait))) : undefined,
-      detail: `Sur le dernier mois : ${recentes.length} approche${recentes.length > 1 ? 's' : ''} dont ${n2} en 2D (${a.compteur.nb} dont ${a.compteur.min2D} en 2D requises)`,
+      detail: `Ce mois-ci : ${ceMois.length} approche${ceMois.length > 1 ? 's' : ''} dont ${n2} en 2D (${a.compteur.nb} dont ${a.compteur.min2D} en 2D requises)` + (okMois ? ', acquis pour le mois prochain' : `, à faire avant le ${dateFr(endOfMonth(j))}`),
     };
   }
   const dates = realisationsDe(a.id);
@@ -148,8 +152,9 @@ export function alertesMarine(j = today()): Alerte[] {
     if (depuis === null) continue;
     if (depuis && depuis > j) continue;
     const { derniere, echeance, detail: compte } = echeanceAction(a, p);
-    // Préavis : on passe en orange dès le mois de l'échéance.
-    let niveau: Niveau = !echeance ? 'rouge' : j > echeance ? 'rouge' : j >= echeance.slice(0, 8) + '01' ? 'orange' : 'vert';
+    // EQA : vert si en règle, rouge sinon (demande du pilote). EPA : orange dès le mois de l'échéance.
+    const valide = !!echeance && j <= echeance;
+    let niveau: Niveau = !valide ? 'rouge' : a.famille === 'EQA' || j < echeance!.slice(0, 8) + '01' ? 'vert' : 'orange';
     out.push({
       id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
