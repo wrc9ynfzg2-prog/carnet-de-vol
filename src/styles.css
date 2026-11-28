@@ -204,3 +204,13 @@ svg.map { display: block; width: 100%; height: auto; cursor: grab; }
   .seg button { font-size: 13px; padding: 7px 6px; }
   .tablewrap { max-height: none; }
 }
+
+.leafmap { height: min(70vh, 720px); width: 100%; background: #dce9f5; }
+@media (max-width: 600px) { .leafmap { height: 58vh; } }
+.mapwrap .legend { z-index: 500; }
+.leaflet-container { font: inherit; }
+.leaflet-popup-content { font-size: 14px; line-height: 1.45; }
+.leaflet-control-layers-toggle { width: 40px !important; height: 40px !important; }
+.leaflet-touch .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; }
+.adi.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.mapwrap .legend { left: 58px; top: 10px; bottom: auto; }

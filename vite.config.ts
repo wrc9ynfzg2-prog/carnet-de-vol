@@ -30,6 +30,14 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,json}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
+        // Tuiles de carte gardées en cache pour l'usage hors connexion
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/([a-z]\.)?(basemaps\.cartocdn\.com|tile\.openstreetmap\.org|server\.arcgisonline\.com|tile\.opentopomap\.org)\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'tuiles', expiration: { maxEntries: 4000, maxAgeSeconds: 90 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+        ],
       },
     }),
   ],
