@@ -1,7 +1,8 @@
 import { Card, Pastille, Progres } from './kit';
 import { volsTries, list } from '../store';
 import { totaux, reportsActifs, ajouterReport } from '../stats';
-import { toutesAlertes } from '../alertes';
+import { toutesAlertes, alertesMarine } from '../alertes';
+import { Jauge } from './Jauge';
 import { CATEGORIES, Categorie, hm, dateFr, Seance, picEasa } from '../model';
 import { LigneVol } from './ListeVols';
 
@@ -10,6 +11,7 @@ export function Accueil() {
   const toutes = toutesAlertes().filter((a) => a.niveau === 'rouge' || a.niveau === 'orange');
   const alertes = toutes.filter((a) => a.groupe !== 'EQA' && a.groupe !== 'EPA');
   const marine = toutes.filter((a) => a.groupe === 'EQA' || a.groupe === 'EPA');
+  const marineToutes = alertesMarine();
   const cats = (['avion', 'tmg', 'planeur', 'ulm'] as Categorie[]).map((c) => {
     const vc = vols.filter((v) => v.categorie === c);
     const rc = reportsActifs().filter((r) => r.categorie === c);
@@ -58,7 +60,13 @@ export function Accueil() {
 
       <Card title="À surveiller" actions={<a href="#/echeances">Tout voir ›</a>}>
         {alertes.length === 0 && !marine.length && <p class="muted">Rien d'urgent.</p>}
-        {marine.length > 0 && (
+        {marineToutes.length > 0 && (
+          <a class="jauges petit" href="#/echeances">
+            <Jauge titre="EQA" alertes={marineToutes.filter((a) => a.groupe === 'EQA')} />
+            <Jauge titre="EPA" alertes={marineToutes.filter((a) => a.groupe === 'EPA')} />
+          </a>
+        )}
+        {false && marine.length > 0 && (
           <ul class="alertes">
             <li class="click" onClick={() => (location.hash = '/echeances')}>
               <Pastille niveau={marine.some((a) => a.niveau === 'rouge') ? 'rouge' : 'orange'} />

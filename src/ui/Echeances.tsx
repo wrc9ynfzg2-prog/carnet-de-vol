@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Jauge } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle } from './kit';
 import { alertesQualifs, alertesExperience, alertesMarine, ACTIONS, realisationsDe, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages } from '../store';
@@ -84,6 +85,10 @@ function Marine() {
   }
   return (
     <>
+      <div class="jauges">
+        <Jauge titre="EQA" alertes={al.filter((a) => a.groupe === 'EQA')} />
+        <Jauge titre="EPA" alertes={al.filter((a) => a.groupe === 'EPA')} />
+      </div>
       <Card title="Profil" actions={<a href="#/reglages/marine">Modifier ›</a>}>
         <p class="muted">
           PIL CONF{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}
