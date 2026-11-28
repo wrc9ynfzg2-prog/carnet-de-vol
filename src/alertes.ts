@@ -30,7 +30,9 @@ export interface ActionPeriodique {
 }
 const toujours = () => '';
 export const ACTIONS: ActionPeriodique[] = [
-  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: "Conférence de survie + exercice d'évacuation + contrôle de connaissance particulière", mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: 'Conférence de survie', mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-evac', famille: 'EQA', nature: 'SOL', libelle: "Exercice d'évacuation", mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-ccp', famille: 'EQA', nature: 'SOL', libelle: 'Contrôle de connaissance particulière', mois: () => 12, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, unite: '28F', note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
   { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-prevol', famille: 'EQA', nature: 'VOL', libelle: '1 visite PREVOL', mois: () => 1, activeDepuis: toujours, unite: '28F' },
