@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Jauge } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
-import { alertesQualifs, alertesExperience, alertesMarine, toutesActions, UNITES, realisationsDe, echeanceAction, Alerte } from '../alertes';
+import { alertesQualifs, alertesExperience, alertesMarine, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages } from '../store';
 import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso } from '../model';
 
@@ -113,7 +113,7 @@ function Marine() {
               <ul class="alertes">
                 {lignes.map((a) => {
                   const act = actions.find((x) => x.id === a.id)!;
-                  const hist = realisationsDe(a.id);
+                  const hist = act?.compteur ? approchesDatees(a.id) : realisationsDe(a.id);
                   return (
                     <li>
                       <Pastille niveau={a.niveau} />
@@ -121,11 +121,11 @@ function Marine() {
                         <div class="t">{a.titre}</div>
                         <div class="d">{a.detail}</div>
                         {act?.note && <div class="d">{act.note}</div>}
-                        {ouvert === a.id && <Historique action={a.id} />}
+                        {ouvert === a.id && (act?.compteur ? <HistoriqueApproches action={a.id} /> : <Historique action={a.id} />)}
                         {ouvert === a.id && act?.perso && <button class="link danger" onClick={() => supprimerPerso(a.id)}>Supprimer cette échéance</button>}
                       </div>
                       <div class="col">
-                        <Saisie action={a.id} />
+                        <Saisie action={a.id} compteur={!!act?.compteur} />
                         <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>Historique ({hist.length}) {ouvert === a.id ? '⌃' : '⌄'}</button>
                       </div>
                     </li>
@@ -161,19 +161,25 @@ function AjoutAction({ unite, famille, onDone }: { unite: string; famille: 'EQA'
 }
 
 // Date de réalisation propre à chaque EQA / EPA
-function Saisie({ action }: { action: string }) {
+function Saisie({ action, compteur }: { action: string; compteur?: boolean }) {
   const [date, setDate] = useState(today());
+  const [type, setType] = useState<'2D' | '3D'>('2D');
   const [ok, setOk] = useState(false);
   async function enregistrer() {
     if (!date) return;
-    await put('realisations', { id: newId('r'), updatedAt: 0, action, date, note: '' } as Realisation);
+    await put('realisations', { id: newId('r'), updatedAt: 0, action, date, note: compteur ? type : '' } as Realisation);
     setOk(true);
     setTimeout(() => setOk(false), 1500);
   }
   return (
     <div class="saisie">
       <input type="date" value={date} max={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />
-      <button class="btn small primary" onClick={enregistrer}>{ok ? '✓' : 'Fait le'}</button>
+      {compteur && (
+        <div class="seg mini2">
+          {(['2D', '3D'] as const).map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}
+        </div>
+      )}
+      <button class="btn small primary" onClick={enregistrer}>{ok ? '✓' : compteur ? 'Ajouter' : 'Fait le'}</button>
     </div>
   );
 }
@@ -191,6 +197,33 @@ function Historique({ action }: { action: string }) {
       ))}
       {vols.map((d) => <li>{dateFr(d)} <span class="muted">(coché dans un vol)</span></li>)}
       {!rs.length && !vols.length && <li class="muted">Aucune réalisation enregistrée.</li>}
+    </ul>
+  );
+}
+
+function HistoriqueApproches({ action }: { action: string }) {
+  const apps = approchesDatees(action).reverse();
+  return (
+    <ul class="hist">
+      {apps.slice(0, 30).map((x) => {
+        const r = x.source === 'saisie' ? get<Realisation>('realisations', x.id) : undefined;
+        return (
+          <li>
+            {r ? (
+              <>
+                <input type="date" class="mini" value={r.date} onChange={(e) => { const d = (e.target as HTMLInputElement).value; if (d) put('realisations', { ...r, date: d } as Realisation); }} />{' '}
+                <select class="mini" value={r.note} onChange={(e) => put('realisations', { ...r, note: (e.target as HTMLSelectElement).value } as Realisation)}>
+                  <option>2D</option><option>3D</option>
+                </select>{' '}
+                <button class="link" onClick={() => confirm(`Retirer l'approche du ${dateFr(r.date)} ?`) && remove('realisations', r.id)}>retirer</button>
+              </>
+            ) : (
+              <>{dateFr(x.date)} · <b>{x.type}</b> <a class="muted" href={'#/vol/' + x.volId}>(saisie dans un vol)</a></>
+            )}
+          </li>
+        );
+      })}
+      {!apps.length && <li class="muted">Aucune approche enregistrée.</li>}
     </ul>
   );
 }

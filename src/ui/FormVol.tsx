@@ -3,7 +3,7 @@ import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go } from '.
 import { get, list, put, remove, saveWithJournal, reglages } from '../store';
 import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId } from '../model';
 import { calcNuit, searchAd, findAd, Ad } from '../aero';
-import { actionsSuivies, ActionPeriodique } from '../alertes';
+import { actionsSuivies, ActionPeriodique, classeApproche } from '../alertes';
 
 function actionActive(a: ActionPeriodique) {
   const d = a.activeDepuis(reglages().profilMarine);
@@ -204,7 +204,7 @@ export function FormVol({ id }: { id: string }) {
       {militaire && (
         <Card title="EQA / EPA réalisés pendant ce vol">
           <div class="checks">
-            {actionsSuivies().filter((a) => a.nature === 'VOL' && actionActive(a)).map((a) => (
+            {actionsSuivies().filter((a) => a.nature === 'VOL' && actionActive(a) && !a.compteur).map((a) => (
               <Toggle value={v.actions.includes(a.id)} label={`${a.unite} ${a.famille} · ${a.libelle}`} onChange={(b) => maj({ actions: b ? [...v.actions, a.id] : v.actions.filter((x) => x !== a.id) })} />
             ))}
           </div>
@@ -262,15 +262,16 @@ function TerrainField(p: { label: string; value: string; onChange: (s: string) =
 function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {
   return (
     <div class="approches">
-      <div class="lbl">Approches aux instruments</div>
+      <div class="lbl">Approches aux instruments {v.regime === 'militaire' ? '(comptent pour l\'EQA « 3 approches dont 1 en 2D » ; ajoute 2D ou 3D si le type n\'est pas reconnu)' : ''}</div>
       {v.approches.map((a, i) => (
         <div class="row">
           <input list="apptypes" value={a.type} placeholder="ILS, RNP, VOR…" onInput={(e) => set(v.approches.map((x, j) => (j === i ? { ...x, type: (e.target as HTMLInputElement).value } : x)))} />
+          <span class={'cl ' + (classeApproche(a.type) || 'nc')} title="2D : sans guidage vertical · 3D : avec guidage vertical">{classeApproche(a.type) || '?'}</span>
           <NumInput value={a.nb} onChange={(n) => set(v.approches.map((x, j) => (j === i ? { ...x, nb: n } : x)))} />
           <button type="button" class="btn small" onClick={() => set(v.approches.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
-      <datalist id="apptypes">{['ILS', 'LOC', 'RNP LNAV', 'RNP LNAV/VNAV', 'RNP LPV', 'VOR', 'NDB', 'TACAN', 'PAR', 'SRA', 'Circling', 'N-1 (moteur en panne)'].map((x) => <option value={x} />)}</datalist>
+      <datalist id="apptypes">{['ILS (3D)', 'LOC (2D)', 'RNP LNAV (2D)', 'RNP LNAV/VNAV (3D)', 'RNP LPV (3D)', 'VOR (2D)', 'NDB (2D)', 'TACAN (2D)', 'PAR (3D)', 'SRA (2D)', 'Circling (2D)', 'N-1 (moteur en panne)'].map((x) => <option value={x} />)}</datalist>
       <button type="button" class="btn small" onClick={() => set([...v.approches, { type: '', nb: 1 }])}>+ Approche</button>
     </div>
   );

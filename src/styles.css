@@ -236,3 +236,9 @@ svg.map { display: block; width: 100%; height: auto; cursor: grab; }
 input.mini { width: 150px; min-height: 32px; padding: 3px 8px; font-size: 14px; display: inline-block; }
 .hist li { margin: 4px 0; }
 @media (max-width: 600px) { .alertes li:has(.saisie) { flex-wrap: wrap; } .alertes li .col:has(.saisie) { width: 100%; padding-left: 21px; } }
+
+.seg.mini2 { margin: 0; padding: 2px; flex-wrap: nowrap; }
+.seg.mini2 button { padding: 4px 9px; font-size: 13px; }
+select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; display: inline-block; }
+.cl { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--line); }
+.cl.nc { color: var(--orange); }

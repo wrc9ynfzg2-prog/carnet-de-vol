@@ -60,7 +60,7 @@ export function FormSeance({ id }: { id: string }) {
       {s.regime === 'militaire' && reglages().profilMarine.actif && (
         <Card title="EQA / EPA réalisés pendant la séance">
           <div class="checks">
-            {actionsSuivies().map((a) => <Toggle value={s.actions.includes(a.id)} label={`${a.unite} ${a.famille} · ${a.libelle}`} onChange={(b) => m({ actions: b ? [...s.actions, a.id] : s.actions.filter((x) => x !== a.id) })} />)}
+            {actionsSuivies().filter((a) => !a.compteur).map((a) => <Toggle value={s.actions.includes(a.id)} label={`${a.unite} ${a.famille} · ${a.libelle}`} onChange={(b) => m({ actions: b ? [...s.actions, a.id] : s.actions.filter((x) => x !== a.id) })} />)}
           </div>
         </Card>
       )}

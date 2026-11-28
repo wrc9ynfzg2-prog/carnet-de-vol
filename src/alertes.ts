@@ -27,6 +27,7 @@ export interface ActionPeriodique {
   note?: string;
   unite: string;
   perso?: boolean;
+  compteur?: { nb: number; min2D: number }; // action faite par accumulation (ex. 3 approches dont 1 en 2D)
 }
 const toujours = () => '';
 export const ACTIONS: ActionPeriodique[] = [
@@ -34,7 +35,7 @@ export const ACTIONS: ActionPeriodique[] = [
   { id: 'eqa-evac', famille: 'EQA', nature: 'SOL', libelle: "Exercice d'évacuation", mois: () => 12, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-ccp', famille: 'EQA', nature: 'SOL', libelle: 'Contrôle de connaissance particulière', mois: () => 12, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, unite: '28F', note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
-  { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours, unite: '28F', compteur: { nb: 3, min2D: 1 } },
   { id: 'eqa-prevol', famille: 'EQA', nature: 'VOL', libelle: '1 visite PREVOL', mois: () => 1, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-stdj', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de jour', mois: (p, d) => (p.fami && d >= p.fami ? 4 : 3), activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-stdn', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de nuit (PIL ENT / PIL OPS)', mois: () => 6, activeDepuis: (p) => (p.nuitStd ? '' : null), unite: '28F' },
@@ -77,7 +78,49 @@ export function realisationsDe(actionId: string): string[] {
   return [...dates].sort();
 }
 
-export function echeanceAction(a: ActionPeriodique, p: Reglages['profilMarine']): { derniere?: string; echeance?: string } {
+// Approche 2D (sans guidage vertical) ou 3D (avec guidage vertical) d'après son libellé
+export function classeApproche(t: string): '2D' | '3D' | '' {
+  const u = (t || '').toUpperCase();
+  if (/\b3D\b/.test(u)) return '3D';
+  if (/\b2D\b/.test(u)) return '2D';
+  if (/VNAV|LPV|ILS|PAR|GLS|MLS/.test(u)) return '3D';
+  if (/LNAV|LOC|VOR|NDB|TACAN|SRA|LP\b|CIRCLING|DME/.test(u)) return '2D';
+  return '';
+}
+export interface ApprocheDatee { date: string; type: '2D' | '3D'; source: 'saisie' | 'vol'; id: string; volId?: string }
+// Approches comptant pour l'EQA : saisies à la main (date + 2D/3D) et approches des vols militaires
+export function approchesDatees(actionId: string): ApprocheDatee[] {
+  const out: ApprocheDatee[] = [];
+  for (const r of list<Realisation>('realisations'))
+    if (r.action === actionId && r.date && (r.note === '2D' || r.note === '3D')) out.push({ date: r.date, type: r.note, source: 'saisie', id: r.id });
+  for (const v of list<Vol>('vols')) {
+    if (!v.date || v.regime !== 'militaire') continue;
+    for (const a of v.approches || []) {
+      const c = classeApproche(a.type);
+      if (c) for (let i = 0; i < (a.nb || 0); i++) out.push({ date: v.date, type: c, source: 'vol', id: v.id + i + a.type, volId: v.id });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function echeanceAction(a: ActionPeriodique, p: Reglages['profilMarine']): { derniere?: string; echeance?: string; detail?: string } {
+  if (a.compteur) {
+    // Faite à la date d d'une approche quand, sur le mois glissant qui se termine à d, on compte au moins
+    // nb approches dont min2D en 2D. Valable jusqu'à la fin du mois de (d + validité).
+    const apps = approchesDatees(a.id);
+    let fait: string | undefined;
+    for (const x of apps) {
+      const fen = apps.filter((y) => y.date > addMonths(x.date, -1) && y.date <= x.date);
+      if (fen.length >= a.compteur.nb && fen.filter((y) => y.type === '2D').length >= a.compteur.min2D) fait = x.date;
+    }
+    const j = today();
+    const recentes = apps.filter((y) => y.date > addMonths(j, -1) && y.date <= j);
+    const n2 = recentes.filter((y) => y.type === '2D').length;
+    return {
+      derniere: fait, echeance: fait ? endOfMonth(addMonths(fait, a.mois(p, fait))) : undefined,
+      detail: `Sur le dernier mois : ${recentes.length} approche${recentes.length > 1 ? 's' : ''} dont ${n2} en 2D (${a.compteur.nb} dont ${a.compteur.min2D} en 2D requises)`,
+    };
+  }
   const dates = realisationsDe(a.id);
   let exp: string | undefined;
   for (const d of dates) {
@@ -104,13 +147,13 @@ export function alertesMarine(j = today()): Alerte[] {
     const depuis = a.activeDepuis(p);
     if (depuis === null) continue;
     if (depuis && depuis > j) continue;
-    const { derniere, echeance } = echeanceAction(a, p);
+    const { derniere, echeance, detail: compte } = echeanceAction(a, p);
     // Préavis : on passe en orange dès le mois de l'échéance.
     let niveau: Niveau = !echeance ? 'rouge' : j > echeance ? 'rouge' : j >= echeance.slice(0, 8) + '01' ? 'orange' : 'vert';
     out.push({
       id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
-      detail: (derniere ? `Fait le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : ''),
+      detail: (derniere ? `${a.compteur ? 'Acquis' : 'Fait'} le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : a.compteur ? 'Pas encore acquis' : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : '') + (compte ? ` · ${compte}` : ''),
       echeance,
     });
   }
