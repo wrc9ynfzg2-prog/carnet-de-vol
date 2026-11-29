@@ -192,7 +192,11 @@ export function echeanceCalculee(q: import('./model').Qualif, toutes: import('./
     const o = toutes.find((x) => x.code === q.renouveleePar && x.code !== q.code);
     if (o?.delivrance && o.delivrance > (d || '')) d = o.delivrance;
   }
-  return d ? addMonthsS(d, q.validiteMois) : undefined;
+  if (!d) return undefined;
+  const e = addMonthsS(d, q.validiteMois);
+  if (!q.finDeMois) return e;
+  const [y, m] = e.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 function addMonthsS(d: string, n: number) {
   const [y, m, j] = d.split('-').map(Number);

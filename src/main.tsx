@@ -34,8 +34,13 @@ async function migrations() {
   const med1 = get<Qualif>('qualifs', 'q-med1');
   const visite = med1 ? med1.delivrance || (med1.echeance ? addMonths(med1.echeance, -12) : '') : '';
   const base = { updatedAt: 0, regime: 'militaire' as const, cadre: 'militaire' as const, mode: 'echeance' as const, delivrance: visite, echeance: '', preavis: [90, 30] };
-  if (!get('qualifs', 'q-cempn')) await put('qualifs', { ...base, id: 'q-cempn', nom: 'CEMPN (aptitude médicale militaire)', code: 'CEMPN', validiteMois: 24, notes: 'échéance médicale, 2 ans' } as Qualif);
-  if (!get('qualifs', 'q-vsu')) await put('qualifs', { ...base, id: 'q-vsu', nom: 'VSU (visite médicale)', code: 'VSU', validiteMois: 6, renouveleePar: 'CEMPN', notes: 'échéance médicale, 6 mois, renouvelée par chaque CEMPN' } as Qualif);
+  if (!get('qualifs', 'q-cempn')) await put('qualifs', { ...base, id: 'q-cempn', nom: 'CEMPN (aptitude médicale militaire)', code: 'CEMPN', validiteMois: 24, finDeMois: true, notes: 'échéance médicale, 2 ans' } as Qualif);
+  if (!get('qualifs', 'q-vsu')) await put('qualifs', { ...base, id: 'q-vsu', nom: 'VSU (visite médicale)', code: 'VSU', validiteMois: 6, finDeMois: true, renouveleePar: 'CEMPN', notes: 'échéance médicale, 6 mois, renouvelée par chaque CEMPN' } as Qualif);
+  // CEMPN et VSU : méthode fin de mois (précision du pilote, 2026-11-29)
+  for (const id of ['q-cempn', 'q-vsu']) {
+    const q = get<Qualif>('qualifs', id);
+    if (q && q.finDeMois === undefined) await put('qualifs', { ...q, finDeMois: true } as Qualif);
+  }
   // Date de dernière visite reprise de la classe 1 tant qu'aucune date n'a été saisie
   for (const id of ['q-cempn', 'q-vsu']) {
     const q = get<Qualif>('qualifs', id);

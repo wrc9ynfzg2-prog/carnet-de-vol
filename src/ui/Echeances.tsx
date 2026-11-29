@@ -248,6 +248,7 @@ function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
         <Field label="Régime"><Select value={q.regime} options={REGIMES} onChange={(r: Regime) => s({ regime: r })} /></Field>
         <Field label="Obtenue en cadre"><Select value={q.cadre} options={{ civil: 'Civil', militaire: 'Militaire' }} onChange={(r: any) => s({ cadre: r })} /></Field>
         <Field label="Validité (mois)" hint="si renseignée, l'échéance se calcule depuis la dernière date"><input inputMode="numeric" value={q.validiteMois || ''} onInput={(e) => s({ validiteMois: parseInt((e.target as HTMLInputElement).value, 10) || undefined })} /></Field>
+        <div class="field"><span class="lbl">Méthode fin de mois</span><Toggle value={!!q.finDeMois} label="Échéance au dernier jour du mois" onChange={(b) => s({ finDeMois: b })} /></div>
         <Field label="Renouvelée aussi par (code)" hint="ex. CEMPN pour la VSU"><input value={q.renouveleePar || ''} onInput={(e) => s({ renouveleePar: (e.target as HTMLInputElement).value.toUpperCase() || undefined })} /></Field>
         <Field label="Code de calcul" hint="SEP active le suivi de prorogation ; REMA/REMU le remorquage"><input value={q.code} onInput={(e) => s({ code: (e.target as HTMLInputElement).value.toUpperCase() })} /></Field>
       </div>

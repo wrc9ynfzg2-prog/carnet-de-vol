@@ -161,6 +161,7 @@ export interface Qualif extends Base {
   code: string; // SEP, IRSE, MED1... sert aux calculs
   notes: string;
   validiteMois?: number; // si renseigné : échéance = dernière date + validité
+  finDeMois?: boolean; // méthode fin de mois : échéance au dernier jour du dernier mois de validité
   renouveleePar?: string; // code d'une autre échéance dont le passage renouvelle celle-ci (ex. VSU par CEMPN)
 }
 
