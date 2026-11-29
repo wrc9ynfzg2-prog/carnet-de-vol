@@ -33,3 +33,33 @@ export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) 
     </div>
   );
 }
+
+// Jauge des heures restantes avant une limite (100 h/mois, 250 h/trimestre, 700 h/an).
+// L'anneau montre la part encore disponible : plein = rien volé, vide = limite atteinte.
+export function JaugeHeures({ titre, periode, vol, limite }: { titre: string; periode: string; vol: number; limite: number }) {
+  const reste = limite * 60 - vol;
+  const pc = Math.max(0, Math.min(100, (reste / (limite * 60)) * 100));
+  const [affiche, setAffiche] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setAffiche(pc), 60);
+    return () => clearTimeout(t);
+  }, [pc]);
+  const couleur = pc >= 30 ? 'var(--vert)' : pc >= 10 ? 'var(--orange)' : 'var(--rouge)';
+  const h = (m: number) => `${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
+  return (
+    <div class="jauge">
+      <svg viewBox="0 0 130 130">
+        <circle cx="65" cy="65" r={R} class="fond" />
+        <circle
+          cx="65" cy="65" r={R} class="valeur"
+          style={{ stroke: couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
+          transform="rotate(-90 65 65)"
+        />
+        <text x="65" y="62" class="val" style={{ fill: couleur, fontSize: '20px' }}>{reste >= 0 ? h(reste) : '-' + h(reste)}</text>
+        <text x="65" y="84" class="sub">{reste >= 0 ? 'restantes' : 'de dépassement'}</text>
+      </svg>
+      <div class="jt">{titre}</div>
+      <div class="jd">{periode} : {h(vol)} volées sur {limite} h</div>
+    </div>
+  );
+}

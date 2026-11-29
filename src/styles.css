@@ -220,6 +220,9 @@ svg.map { display: block; width: 100%; height: auto; cursor: grab; }
 .mapwrap .legend { left: 58px; top: 10px; bottom: auto; }
 
 .jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; color: var(--ink); }
+.jauges.trois { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.jauges.trois .jauge { padding: 8px 4px 10px; }
+.jauges.trois .jd { font-size: 11.5px; }
 .jauges.petit { margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .jauge { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 10px 12px; text-align: center; }
 .jauges.petit .jauge { border: none; padding: 0; }

@@ -190,6 +190,26 @@ export function alertesQualifs(j = today()): Alerte[] {
 }
 
 // ---------- Expérience calculée depuis le carnet ----------
+// Limites d'heures de vol : 100 h par mois, 250 h par trimestre, 700 h par an (mois, trimestre et année civils, tous vols)
+export const LIMITES_HEURES = [
+  { id: 'mois', titre: 'Mois', limite: 100 },
+  { id: 'trimestre', titre: 'Trimestre', limite: 250 },
+  { id: 'annee', titre: 'Année', limite: 700 },
+] as const;
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export function heuresPeriodes(j = today()) {
+  const y = j.slice(0, 4), m = +j.slice(5, 7), q = Math.floor((m - 1) / 3);
+  const deb = { mois: j.slice(0, 7), trimestre: `${y}-${String(q * 3 + 1).padStart(2, '0')}`, annee: y };
+  const fin = { mois: j.slice(0, 7), trimestre: `${y}-${String(q * 3 + 3).padStart(2, '0')}`, annee: y };
+  const libelle = { mois: `${MOIS_FR[m - 1]} ${y}`, trimestre: `${q + 1}${q ? 'e' : 'er'} trimestre ${y}`, annee: `année ${y}` };
+  const vols = list<Vol>('vols').filter((v) => v.date);
+  return LIMITES_HEURES.map((l) => {
+    const d = deb[l.id], f = fin[l.id];
+    const min = vols.filter((v) => v.date.slice(0, d.length) >= d && v.date.slice(0, f.length) <= f).reduce((a, v) => a + v.total, 0);
+    return { ...l, vol: min, periode: libelle[l.id] };
+  });
+}
+
 // Un TAG (toucher) compte comme un atterrissage et un décollage, de jour ou de nuit selon la saisie.
 const tagN = (v: Vol) => v.tagNuit || 0;
 const attTot = (v: Vol) => v.attJour + v.attNuit + (v.tag || 0) + tagN(v);
@@ -215,6 +235,14 @@ export function alertesExperience(j = today()): Alerte[] {
     detail: `${dec} décollages, ${att} atterrissages dont ${attN} de nuit. ` + (dec >= 3 && att >= 3 ? '' : "Passagers interdits jusqu'à 3 décollages et atterrissages. ") + (attN >= 1 && decN >= 1 ? 'De nuit : OK.' : 'De nuit sans IR : 1 décollage et 1 atterrissage de nuit requis.'),
     progres: [{ label: 'Décollages', fait: dec, requis: 3 }, { label: 'Atterrissages', fait: att, requis: 3 }, { label: 'Dont de nuit', fait: Math.min(decN, attN), requis: 1 }],
   });
+  for (const p of heuresPeriodes(j)) {
+    const reste = p.limite * 60 - p.vol;
+    out.push({
+      id: 'lim-' + p.id, groupe: 'Limites d\'heures de vol', niveau: reste < 0 ? 'rouge' : reste < p.limite * 6 ? 'orange' : 'vert',
+      titre: `Limite de ${p.limite} h par ${p.id === 'annee' ? 'an' : p.id}`,
+      detail: `${hm(p.vol, '0:00')} volées (${p.periode}), ` + (reste >= 0 ? `${hm(reste, '0:00')} restantes.` : `limite dépassée de ${hm(-reste, '0:00')}.`),
+    });
+  }
   // Par type ou classe sur 90 jours (dernier vol)
   const dernierParType = new Map<string, string>();
   for (const v of vols) if (v.date && v.categorie === 'avion') dernierParType.set(v.typeCode, v.date);

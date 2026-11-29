@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Jauge } from './Jauge';
+import { Jauge, JaugeHeures } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
-import { alertesQualifs, alertesExperience, alertesMarine, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
+import { alertesQualifs, alertesExperience, alertesMarine, heuresPeriodes, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages, recalcQualifs, echeanceCalculee } from '../store';
 import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso } from '../model';
 
@@ -52,6 +52,10 @@ export function Echeances() {
       )}
 
       {onglet === 'xp' && (
+        <>
+        <div class="jauges trois">
+          {heuresPeriodes().map((p) => <JaugeHeures titre={`${p.limite} h / ${p.id === 'annee' ? 'an' : p.id}`} periode={p.periode} vol={p.vol} limite={p.limite} />)}
+        </div>
         <Card title="Calculé depuis le carnet">
           <ul class="alertes">
             {alertesExperience().map((a) => (
@@ -65,8 +69,9 @@ export function Echeances() {
               </li>
             ))}
           </ul>
-          <p class="hint">Règles citées de mémoire (FCL.060, FCL.740.A, FCL.710, FCL.805, SFCL.160), à vérifier sur les textes en vigueur. La prorogation SEP compte les avions monomoteurs à pistons monopilotes, tous régimes.</p>
+          <p class="hint">Règles citées de mémoire (FCL.060, FCL.740.A, FCL.710, FCL.805, SFCL.160), à vérifier sur les textes en vigueur. La prorogation SEP compte les avions monomoteurs à pistons monopilotes, tous régimes. Limites d'heures : mois, trimestre et année civils, tous vols confondus.</p>
         </Card>
+        </>
       )}
 
       {onglet === 'marine' && <Marine />}
