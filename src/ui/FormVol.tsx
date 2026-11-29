@@ -294,6 +294,7 @@ function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {
                     <button type="button" class={cl === c ? 'on' : ''} onClick={() => maj(i, { type: avec(base, force === c ? undefined : c) })}>{c}</button>
                   ))}
                 </div>
+                <span class="src2d">{force ? 'modifié' : cl ? 'auto' : 'à choisir'}</span>
                 <NumInput value={a.nb} onChange={(n) => maj(i, { nb: n })} min={1} />
                 <button type="button" class="btn small" onClick={() => set(v.approches.filter((_, j) => j !== i))}>✕</button>
               </div>
