@@ -65,6 +65,11 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--ink); bac
 textarea { resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-color: var(--accent); }
 input[type='checkbox'] { width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); flex: none; }
+/* Safari iOS : les champs date gardent une largeur propre et débordent sur les voisins */
+input[type='date'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input[type='date']::-webkit-datetime-edit { padding: 0; }
+.card.edit .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 input[type='file'] { background: none; border: none; padding: 8px 0; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field.wide { margin-top: 10px; }

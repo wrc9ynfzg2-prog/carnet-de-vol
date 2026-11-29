@@ -170,7 +170,7 @@ export function alertesMarine(j = today()): Alerte[] {
 export function alertesQualifs(j = today()): Alerte[] {
   const out: Alerte[] = [];
   for (const q of list<Qualif>('qualifs')) {
-    if (q.mode === 'aucune') {
+    if (q.mode === 'aucune' && !q.echeance) {
       out.push({ id: q.id, groupe: 'Qualifications', niveau: 'gris', titre: q.nom, detail: 'Sans échéance' + (q.delivrance ? ` · délivrée le ${dateFr(q.delivrance)}` : '') + (q.notes ? ` · ${q.notes}` : '') });
       continue;
     }

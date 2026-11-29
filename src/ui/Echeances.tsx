@@ -235,7 +235,7 @@ function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
   // La fiche s'ouvre en haut de la liste : on la fait défiler à l'écran.
   useEffect(() => { ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
   // Saisir une échéance active le suivi par date (sinon la qualification restait « sans échéance »).
-  const setEch = (d: string) => s(d ? { echeance: d, mode: q.mode === 'expiree' && d < today() ? 'expiree' : 'echeance' } : { echeance: d });
+  const setEch = (d: string) => s(d ? { echeance: d, mode: q.mode === 'expiree' && d < today() ? 'expiree' : 'echeance', preavis: q.preavis.length ? q.preavis : [90, 30] } : { echeance: d });
   return (
     <div ref={ref} style={{ scrollMarginTop: '12px' }}>
     <Card title={q.nom || 'Nouvelle qualification'} class="edit">
@@ -253,7 +253,7 @@ function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
       <div class="row">
         <button class="btn" onClick={onClose}>Annuler</button>
         {get('qualifs', q.id) && <button class="btn danger" onClick={async () => { if (confirm('Supprimer ?')) { await remove('qualifs', q.id); onClose(); } }}>Supprimer</button>}
-        <button class="btn primary" onClick={async () => { await put('qualifs', q); onClose(); }}>Enregistrer</button>
+        <button class="btn primary" onClick={async () => { await put('qualifs', q.echeance && q.mode === 'aucune' ? ({ ...q, mode: 'echeance' } as Qualif) : q); onClose(); }}>Enregistrer</button>
       </div>
     </Card>
     </div>
