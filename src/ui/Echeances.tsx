@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Jauge, JaugeHeures } from './Jauge';
+import { Jauge, JaugeHeures, JaugeObjectif } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
-import { alertesQualifs, alertesExperience, alertesMarine, heuresPeriodes, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
+import { alertesQualifs, alertesExperience, alertesMarine, heuresPeriodes, normeA, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages, recalcQualifs, echeanceCalculee } from '../store';
-import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso } from '../model';
+import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso, hm } from '../model';
 
 import { telecharger } from '../sauvegarde';
 
@@ -53,6 +53,12 @@ export function Echeances() {
 
       {onglet === 'xp' && (
         <>
+        {reg.profilMarine.actif && (() => { const n = normeA(); return (
+          <div class="jauges">
+            <JaugeObjectif titre="Norme A : heures" fait={n.total} objectif={n.objTotal} detail={`${hm(n.total, '0:00')} sur 70 h, 4 mois glissants`} />
+            <JaugeObjectif titre="Norme A : nuit" fait={n.nuit} objectif={n.objNuit} detail={`${hm(n.nuit, '0:00')} sur 4 h de nuit`} />
+          </div>
+        ); })()}
         <div class="jauges trois">
           {heuresPeriodes().map((p) => <JaugeHeures titre={`${p.limite} h / ${p.id === 'annee' ? 'an' : p.id}`} periode={p.periode} vol={p.vol} limite={p.limite} />)}
         </div>

@@ -63,3 +63,32 @@ export function JaugeHeures({ titre, periode, vol, limite }: { titre: string; pe
     </div>
   );
 }
+
+// Jauge d'objectif (norme A) : l'anneau se remplit avec les heures faites, le centre montre ce qui reste à faire.
+export function JaugeObjectif({ titre, fait, objectif, detail }: { titre: string; fait: number; objectif: number; detail: string }) {
+  const reste = Math.max(0, objectif * 60 - fait);
+  const pc = Math.max(0, Math.min(100, (fait / (objectif * 60)) * 100));
+  const [affiche, setAffiche] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setAffiche(pc), 60);
+    return () => clearTimeout(t);
+  }, [pc]);
+  const couleur = pc >= 100 ? 'var(--vert)' : pc >= 60 ? 'var(--orange)' : 'var(--rouge)';
+  const h = (m: number) => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+  return (
+    <div class="jauge">
+      <svg viewBox="0 0 130 130">
+        <circle cx="65" cy="65" r={R} class="fond" />
+        <circle
+          cx="65" cy="65" r={R} class="valeur"
+          style={{ stroke: couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
+          transform="rotate(-90 65 65)"
+        />
+        <text x="65" y="62" class="val" style={{ fill: couleur, fontSize: '20px' }}>{reste ? h(reste) : 'OK'}</text>
+        <text x="65" y="84" class="sub">{reste ? 'à faire' : 'norme atteinte'}</text>
+      </svg>
+      <div class="jt">{titre}</div>
+      <div class="jd">{detail}</div>
+    </div>
+  );
+}

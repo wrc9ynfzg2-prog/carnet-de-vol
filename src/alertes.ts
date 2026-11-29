@@ -210,6 +210,18 @@ export function heuresPeriodes(j = today()) {
   });
 }
 
+// Norme A (Marine) : au moins 70 h de vol dont 4 h de nuit sur 4 mois glissants, vols militaires.
+export function normeA(j = today()) {
+  const debut = addMonths(j, -4);
+  const vols = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire' && v.date > debut && v.date <= j);
+  const total = vols.reduce((a, v) => a + v.total, 0);
+  const nuit = vols.reduce((a, v) => a + v.nuit, 0);
+  // Heures qui sortiront de la fenêtre dans les 30 prochains jours
+  const sortie = addDays(debut, 30);
+  const partent = vols.filter((v) => v.date <= sortie);
+  return { debut, total, nuit, objTotal: 70, objNuit: 4, sortTotal: partent.reduce((a, v) => a + v.total, 0), sortNuit: partent.reduce((a, v) => a + v.nuit, 0) };
+}
+
 // Un TAG (toucher) compte comme un atterrissage et un décollage, de jour ou de nuit selon la saisie.
 const tagN = (v: Vol) => v.tagNuit || 0;
 const attTot = (v: Vol) => v.attJour + v.attNuit + (v.tag || 0) + tagN(v);
@@ -235,6 +247,16 @@ export function alertesExperience(j = today()): Alerte[] {
     detail: `${dec} décollages, ${att} atterrissages dont ${attN} de nuit. ` + (dec >= 3 && att >= 3 ? '' : "Passagers interdits jusqu'à 3 décollages et atterrissages. ") + (attN >= 1 && decN >= 1 ? 'De nuit : OK.' : 'De nuit sans IR : 1 décollage et 1 atterrissage de nuit requis.'),
     progres: [{ label: 'Décollages', fait: dec, requis: 3 }, { label: 'Atterrissages', fait: att, requis: 3 }, { label: 'Dont de nuit', fait: Math.min(decN, attN), requis: 1 }],
   });
+  if (reglages().profilMarine.actif) {
+    const n = normeA(j);
+    const okT = n.total >= n.objTotal * 60, okN = n.nuit >= n.objNuit * 60;
+    out.push({
+      id: 'normeA', groupe: 'Norme A', niveau: okT && okN ? 'vert' : 'rouge',
+      titre: 'Norme A : 70 h dont 4 h de nuit sur 4 mois glissants',
+      detail: `Depuis le ${dateFr(addDays(n.debut, 1))} : ${hm(n.total, '0:00')} dont ${hm(n.nuit, '0:00')} de nuit (vols militaires).` + (n.sortTotal ? ` ${hm(n.sortTotal, '0:00')} dont ${hm(n.sortNuit, '0:00')} de nuit sortiront de la fenêtre d'ici 30 jours.` : ''),
+      progres: [{ label: 'Heures', fait: n.total, requis: n.objTotal * 60, fmt: 'hm' }, { label: 'Dont nuit', fait: n.nuit, requis: n.objNuit * 60, fmt: 'hm' }],
+    });
+  }
   for (const p of heuresPeriodes(j)) {
     const reste = p.limite * 60 - p.vol;
     out.push({
