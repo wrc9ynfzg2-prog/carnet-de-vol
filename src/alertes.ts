@@ -152,9 +152,10 @@ export function alertesMarine(j = today()): Alerte[] {
     if (depuis === null) continue;
     if (depuis && depuis > j) continue;
     const { derniere, echeance, detail: compte } = echeanceAction(a, p);
-    // EQA : vert si en règle, rouge sinon (demande du pilote). EPA : orange dès le mois de l'échéance.
+    // Vert jusqu'à la fin du mois précédant l'échéance, orange pendant le mois d'échéance, rouge ensuite.
+    // Ex. EQA mensuel fait en novembre : vert en novembre, orange en décembre, rouge au 1er janvier.
     const valide = !!echeance && j <= echeance;
-    let niveau: Niveau = !valide ? 'rouge' : a.famille === 'EQA' || j < echeance!.slice(0, 8) + '01' ? 'vert' : 'orange';
+    let niveau: Niveau = !valide ? 'rouge' : j < echeance!.slice(0, 8) + '01' ? 'vert' : 'orange';
     out.push({
       id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
