@@ -73,8 +73,8 @@ export function actionsSuivies(): ActionPeriodique[] {
 export function realisationsDe(actionId: string): string[] {
   const dates = new Set<string>();
   for (const r of list<Realisation>('realisations')) if (r.action === actionId && r.date) dates.add(r.date);
-  for (const v of list<Vol>('vols')) if (v.actions?.includes(actionId) && v.date) dates.add(v.date);
-  for (const s of list<Seance>('seances')) if (s.actions?.includes(actionId) && s.date) dates.add(s.date);
+  for (const v of list<Vol>('vols')) if (v.regime === 'militaire' && v.actions?.includes(actionId) && v.date) dates.add(v.date);
+  for (const s of list<Seance>('seances')) if (s.regime === 'militaire' && s.actions?.includes(actionId) && s.date) dates.add(s.date);
   return [...dates].sort();
 }
 
