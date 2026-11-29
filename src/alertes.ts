@@ -190,6 +190,10 @@ export function alertesQualifs(j = today()): Alerte[] {
 }
 
 // ---------- Expérience calculée depuis le carnet ----------
+// Un TAG (toucher) compte comme un atterrissage et un décollage ; de nuit si tout le vol est de nuit.
+const tagN = (v: Vol) => (v.total > 0 && v.nuit >= v.total ? v.tag || 0 : 0);
+const attTot = (v: Vol) => v.attJour + v.attNuit + (v.tag || 0);
+const decTot = (v: Vol) => v.decJour + v.decNuit + (v.tag || 0);
 function volsEntre(vols: Vol[], du: string, au: string) {
   return vols.filter((v) => v.date && v.date > du && v.date <= au);
 }
@@ -201,10 +205,10 @@ export function alertesExperience(j = today()): Alerte[] {
 
   // FCL.060 : 3 décollages, approches et atterrissages en 90 jours (avion, tous régimes)
   const v90 = volsEntre(vols, addDays(j, -90), j).filter((v) => v.categorie === 'avion');
-  const dec = v90.reduce((a, v) => a + v.decJour + v.decNuit, 0);
-  const att = v90.reduce((a, v) => a + v.attJour + v.attNuit, 0);
-  const attN = v90.reduce((a, v) => a + v.attNuit, 0);
-  const decN = v90.reduce((a, v) => a + v.decNuit, 0);
+  const dec = v90.reduce((a, v) => a + decTot(v), 0);
+  const att = v90.reduce((a, v) => a + attTot(v), 0);
+  const attN = v90.reduce((a, v) => a + v.attNuit + tagN(v), 0);
+  const decN = v90.reduce((a, v) => a + v.decNuit + tagN(v), 0);
   out.push({
     id: 'fcl060', groupe: 'Expérience récente', niveau: dec >= 3 && att >= 3 ? 'vert' : 'rouge',
     titre: 'Emport de passagers (FCL.060), avion, 90 jours',
@@ -226,8 +230,8 @@ export function alertesExperience(j = today()): Alerte[] {
     });
     const tot = vs.reduce((a, v) => a + v.total, 0);
     const pic = vs.reduce((a, v) => a + picEasa(v), 0);
-    const d = vs.reduce((a, v) => a + v.decJour + v.decNuit, 0);
-    const at = vs.reduce((a, v) => a + v.attJour + v.attNuit, 0);
+    const d = vs.reduce((a, v) => a + decTot(v), 0);
+    const at = vs.reduce((a, v) => a + attTot(v), 0);
     const fi = vs.some((v) => v.fn.dual >= 60);
     const ok = tot >= 720 && pic >= 360 && d >= 12 && at >= 12 && fi;
     out.push({
