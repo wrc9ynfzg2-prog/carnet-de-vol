@@ -53,7 +53,7 @@ export function HmInput(p: { value: number; onChange: (m: number) => void; place
       class="hm" inputMode="decimal" placeholder={p.placeholder ?? '0:00'} value={txt} disabled={p.disabled}
       onFocus={(e) => { setFocus(true); (e.target as HTMLInputElement).select(); }}
       onInput={(e) => setTxt((e.target as HTMLInputElement).value)}
-      onBlur={() => { setFocus(false); const m = parseHm(txt); p.onChange(m); setTxt(hm(m)); }}
+      onBlur={() => { setFocus(false); const m = parseHm(txt); if (m !== p.value) p.onChange(m); setTxt(hm(m)); }}
     />
   );
 }

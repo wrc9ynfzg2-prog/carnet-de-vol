@@ -28,7 +28,8 @@ export function FormVol({ id }: { id: string }) {
   const nouveau = !existant;
   const fnActives = (Object.keys(v.fn) as Fonction[]).filter((k) => v.fn[k] > 0);
   const [fnMode, setFnMode] = useState<Fonction | 'split'>(() => (fnActives.length === 0 ? 'pic' : fnActives.length === 1 && v.fn[fnActives[0]] === v.total ? fnActives[0] : 'split'));
-  const [autoNuit, setAutoNuit] = useState(nouveau);
+  // Nuit/jour recalculés à chaque changement d'heures, de date ou de terrains, sauf si le pilote les a modifiés à la main.
+  const [autoNuit, setAutoNuit] = useState(true);
   const [plus, setPlus] = useState(false);
   const [nouveauType, setNouveauType] = useState(false);
   const [msg, setMsg] = useState('');
@@ -56,7 +57,7 @@ export function FormVol({ id }: { id: string }) {
       // Nuit proposée automatiquement (crépuscule civil)
       if (autoNuit && ['date', 'dep', 'arr', 'depTime', 'arrTime'].some((k) => k in p)) {
         const c = calcNuit(n.date, n.dep, n.depTime, n.arr, n.arrTime);
-        if (c) n = { ...n, nuit: c.nuit, decJour: c.decNuit ? 0 : 1, decNuit: c.decNuit ? 1 : 0, attJour: c.attNuit ? 0 : 1, attNuit: c.attNuit ? 1 : 0 };
+        if (c) n = appliquerNuit(n, c);
       }
       return n;
     });
@@ -81,12 +82,8 @@ export function FormVol({ id }: { id: string }) {
   function proposerNuit() {
     const c = calcNuit(v.date, v.dep, v.depTime, v.arr, v.arrTime);
     if (!c) return setMsg('Calcul impossible : il faut la date, les deux terrains connus et les heures cale.');
-    // Ne touche pas aux décollages/atterrissages déjà saisis (un vol peut commencer de jour et finir de nuit) :
-    // propose seulement le premier décollage et le dernier atterrissage s'il n'y a encore rien.
-    const n = { ...v, nuit: c.nuit };
-    if (!v.decJour && !v.decNuit) Object.assign(n, c.decNuit ? { decNuit: 1 } : { decJour: 1 });
-    if (!v.attJour && !v.attNuit) Object.assign(n, c.attNuit ? { attNuit: 1 } : { attJour: 1 });
-    setV(n);
+    setAutoNuit(true);
+    setV(appliquerNuit(v, c));
     setMsg(`Nuit calculée : ${hm(c.nuit, '0:00')} (crépuscule civil, trajet direct).`);
   }
 
@@ -183,7 +180,8 @@ export function FormVol({ id }: { id: string }) {
 
       <Card title="Conditions">
         <div class="grid">
-          <Field label="Nuit"><div class="row"><HmInput value={v.nuit} onChange={(m) => { setAutoNuit(false); maj({ nuit: m }); }} /><button type="button" class="btn small" onClick={proposerNuit}>Calculer</button></div></Field>
+          <Field label="Jour" hint={autoNuit ? 'calculé automatiquement' : 'modifié à la main'}><HmInput value={Math.max(0, v.total - v.nuit)} onChange={(m) => { setAutoNuit(false); maj({ nuit: Math.max(0, v.total - m) }); }} /></Field>
+          <Field label="Nuit" hint={autoNuit ? 'calculé automatiquement' : 'modifié à la main'}><div class="row"><HmInput value={v.nuit} onChange={(m) => { setAutoNuit(false); maj({ nuit: m }); }} /><button type="button" class="btn small" onClick={proposerNuit}>Recalculer</button></div></Field>
           <Field label="IFR"><div class="row"><HmInput value={v.ifr} onChange={(m) => maj({ ifr: m })} /><button type="button" class="btn small" onClick={() => maj({ ifr: v.total })}>= total</button></div></Field>
         </div>
         {msg && <p class="hint">{msg}</p>}
@@ -191,10 +189,10 @@ export function FormVol({ id }: { id: string }) {
 
       <Card title="Décollages, atterrissages et approches">
         <div class="grid">
-          <Field label="Décollages jour"><NumInput value={v.decJour} onChange={(n) => { setAutoNuit(false); maj({ decJour: n }); }} /></Field>
-          <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => { setAutoNuit(false); maj({ decNuit: n }); }} /></Field>
-          <Field label="LDG jour (atterrissages)"><NumInput value={v.attJour} onChange={(n) => { setAutoNuit(false); maj({ attJour: n }); }} /></Field>
-          <Field label="LDG nuit (atterrissages)"><NumInput value={v.attNuit} onChange={(n) => { setAutoNuit(false); maj({ attNuit: n }); }} /></Field>
+          <Field label="Décollages jour"><NumInput value={v.decJour} onChange={(n) => maj({ decJour: n })} /></Field>
+          <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => maj({ decNuit: n })} /></Field>
+          <Field label="LDG jour (atterrissages)"><NumInput value={v.attJour} onChange={(n) => maj({ attJour: n })} /></Field>
+          <Field label="LDG nuit (atterrissages)"><NumInput value={v.attNuit} onChange={(n) => maj({ attNuit: n })} /></Field>
           <Field label="TAG jour (touchers)"><NumInput value={v.tag || 0} onChange={(n) => maj({ tag: n })} /></Field>
           <Field label="TAG nuit (touchers)"><NumInput value={v.tagNuit || 0} onChange={(n) => maj({ tagNuit: n })} /></Field>
           <Field label="Remises de gaz"><NumInput value={v.rdg || 0} onChange={(n) => maj({ rdg: n })} /></Field>
@@ -273,6 +271,15 @@ function TerrainField(p: { label: string; value: string; onChange: (s: string) =
 }
 
 const TYPES_APP = ['ILS', 'LOC', 'VOR', 'VOR/DME', 'NDB', 'TACAN', 'RNP LNAV', 'RNP LNAV/VNAV', 'RNP LPV', 'PAR', 'SRA', 'Circling', 'N-1 (moteur en panne)'];
+
+// Applique le calcul de nuit sans toucher aux décollages/atterrissages déjà saisis (un vol peut commencer
+// de jour et finir de nuit) : propose seulement le premier décollage et le dernier atterrissage s'il n'y a rien.
+function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean }): Vol {
+  const n = { ...v, nuit: Math.min(c.nuit, v.total || c.nuit) };
+  if (!v.decJour && !v.decNuit) Object.assign(n, c.decNuit ? { decNuit: 1 } : { decJour: 1 });
+  if (!v.attJour && !v.attNuit) Object.assign(n, c.attNuit ? { attNuit: 1 } : { attJour: 1 });
+  return n;
+}
 
 function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {
   const [oui, setOui] = useState(v.approches.length > 0);
