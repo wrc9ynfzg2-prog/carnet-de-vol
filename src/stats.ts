@@ -113,7 +113,7 @@ export function ajouter(t: Totaux, v: Vol) {
   t.attJour += v.attJour;
   t.attNuit += v.attNuit;
   t.approches += v.approches.reduce((a, b) => a + (b.nb || 0), 0);
-  t.tag += v.tag || 0;
+  t.tag += (v.tag || 0) + (v.tagNuit || 0);
   t.rdg += v.rdg || 0;
   t.remorques += v.remorques;
   t.lancements += v.nbLancements;

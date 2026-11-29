@@ -81,7 +81,12 @@ export function FormVol({ id }: { id: string }) {
   function proposerNuit() {
     const c = calcNuit(v.date, v.dep, v.depTime, v.arr, v.arrTime);
     if (!c) return setMsg('Calcul impossible : il faut la date, les deux terrains connus et les heures cale.');
-    setV({ ...v, nuit: c.nuit, decJour: c.decNuit ? 0 : Math.max(1, v.decJour + v.decNuit), decNuit: c.decNuit ? Math.max(1, v.decJour + v.decNuit) : 0, attJour: c.attNuit ? 0 : Math.max(1, v.attJour + v.attNuit), attNuit: c.attNuit ? Math.max(1, v.attJour + v.attNuit) : 0 });
+    // Ne touche pas aux décollages/atterrissages déjà saisis (un vol peut commencer de jour et finir de nuit) :
+    // propose seulement le premier décollage et le dernier atterrissage s'il n'y a encore rien.
+    const n = { ...v, nuit: c.nuit };
+    if (!v.decJour && !v.decNuit) Object.assign(n, c.decNuit ? { decNuit: 1 } : { decJour: 1 });
+    if (!v.attJour && !v.attNuit) Object.assign(n, c.attNuit ? { attNuit: 1 } : { attJour: 1 });
+    setV(n);
     setMsg(`Nuit calculée : ${hm(c.nuit, '0:00')} (crépuscule civil, trajet direct).`);
   }
 
@@ -190,7 +195,8 @@ export function FormVol({ id }: { id: string }) {
           <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => { setAutoNuit(false); maj({ decNuit: n }); }} /></Field>
           <Field label="LDG jour (atterrissages)"><NumInput value={v.attJour} onChange={(n) => { setAutoNuit(false); maj({ attJour: n }); }} /></Field>
           <Field label="LDG nuit (atterrissages)"><NumInput value={v.attNuit} onChange={(n) => { setAutoNuit(false); maj({ attNuit: n }); }} /></Field>
-          <Field label="TAG (touchers)"><NumInput value={v.tag || 0} onChange={(n) => maj({ tag: n })} /></Field>
+          <Field label="TAG jour (touchers)"><NumInput value={v.tag || 0} onChange={(n) => maj({ tag: n })} /></Field>
+          <Field label="TAG nuit (touchers)"><NumInput value={v.tagNuit || 0} onChange={(n) => maj({ tagNuit: n })} /></Field>
           <Field label="Remises de gaz"><NumInput value={v.rdg || 0} onChange={(n) => maj({ rdg: n })} /></Field>
         </div>
         <Approches v={v} set={(a) => maj({ approches: a })} />

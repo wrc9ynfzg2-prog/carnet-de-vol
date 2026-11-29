@@ -190,10 +190,10 @@ export function alertesQualifs(j = today()): Alerte[] {
 }
 
 // ---------- Expérience calculée depuis le carnet ----------
-// Un TAG (toucher) compte comme un atterrissage et un décollage ; de nuit si tout le vol est de nuit.
-const tagN = (v: Vol) => (v.total > 0 && v.nuit >= v.total ? v.tag || 0 : 0);
-const attTot = (v: Vol) => v.attJour + v.attNuit + (v.tag || 0);
-const decTot = (v: Vol) => v.decJour + v.decNuit + (v.tag || 0);
+// Un TAG (toucher) compte comme un atterrissage et un décollage, de jour ou de nuit selon la saisie.
+const tagN = (v: Vol) => v.tagNuit || 0;
+const attTot = (v: Vol) => v.attJour + v.attNuit + (v.tag || 0) + tagN(v);
+const decTot = (v: Vol) => v.decJour + v.decNuit + (v.tag || 0) + tagN(v);
 function volsEntre(vols: Vol[], du: string, au: string) {
   return vols.filter((v) => v.date && v.date > du && v.date <= au);
 }

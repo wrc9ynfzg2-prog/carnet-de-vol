@@ -69,7 +69,8 @@ export interface Vol extends Base {
   attJour: number;
   attNuit: number;
   approches: Approche[];
-  tag?: number; // touchers (touch-and-go)
+  tag?: number; // touchers (touch-and-go) de jour
+  tagNuit?: number; // touchers de nuit
   rdg?: number; // remises de gaz
   remorques: number; // planeurs remorqués par moi
   lancement: string; // planeur : treuil, remorqué, autonome
