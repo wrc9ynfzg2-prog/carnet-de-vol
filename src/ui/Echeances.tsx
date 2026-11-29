@@ -55,8 +55,8 @@ export function Echeances() {
         <>
         {reg.profilMarine.actif && (() => { const n = normeA(); return (
           <div class="jauges">
-            <JaugeObjectif titre="Norme A : heures" fait={n.total} objectif={n.objTotal} detail={`${hm(n.total, '0:00')} sur 70 h, 4 mois glissants`} />
-            <JaugeObjectif titre="Norme A : nuit" fait={n.nuit} objectif={n.objNuit} detail={`${hm(n.nuit, '0:00')} sur 4 h de nuit`} />
+            <JaugeObjectif titre="Norme A : Jour" fait={n.total} objectif={n.objTotal} detail={`${hm(n.total, '0:00')} sur 70 h, 4 mois glissants`} />
+            <JaugeObjectif titre="Norme A : Nuit" fait={n.nuit} objectif={n.objNuit} detail={`${hm(n.nuit, '0:00')} sur 4 h de nuit`} />
           </div>
         ); })()}
         {reg.profilMarine.actif && <div class="jauges trois">
