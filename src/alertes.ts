@@ -171,7 +171,7 @@ export function alertesQualifs(j = today()): Alerte[] {
   const out: Alerte[] = [];
   for (const q of list<Qualif>('qualifs')) {
     if (q.mode === 'aucune') {
-      out.push({ id: q.id, groupe: 'Qualifications', niveau: 'gris', titre: q.nom, detail: 'Sans échéance' + (q.notes ? ` · ${q.notes}` : '') });
+      out.push({ id: q.id, groupe: 'Qualifications', niveau: 'gris', titre: q.nom, detail: 'Sans échéance' + (q.delivrance ? ` · délivrée le ${dateFr(q.delivrance)}` : '') + (q.notes ? ` · ${q.notes}` : '') });
       continue;
     }
     if (q.mode === 'expiree') {
@@ -182,7 +182,7 @@ export function alertesQualifs(j = today()): Alerte[] {
     const reste = q.echeance ? daysBetween(j, q.echeance) : 0;
     out.push({
       id: q.id, groupe: 'Qualifications', niveau: niveauEcheance(q.echeance, j, pre), titre: q.nom,
-      detail: q.echeance ? (reste < 0 ? `Expirée depuis le ${dateFr(q.echeance)}` : `Valable jusqu'au ${dateFr(q.echeance)} (${reste} j)`) + (q.notes ? ` · ${q.notes}` : '') : 'Date à renseigner',
+      detail: (q.echeance ? (reste < 0 ? `Expirée depuis le ${dateFr(q.echeance)}` : `Valable jusqu'au ${dateFr(q.echeance)} (${reste} j)`) : 'Date à renseigner') + (q.delivrance ? ` · examen/délivrance le ${dateFr(q.delivrance)}` : '') + (q.notes ? ` · ${q.notes}` : ''),
       echeance: q.echeance,
     });
   }

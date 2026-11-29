@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { Jauge } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
 import { alertesQualifs, alertesExperience, alertesMarine, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
@@ -230,14 +230,20 @@ function HistoriqueApproches({ action }: { action: string }) {
 
 function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
   const [q, setQ] = useState(q0);
-  const s = (p: Partial<Qualif>) => setQ({ ...q, ...p });
+  const s = (p: Partial<Qualif>) => setQ((o) => ({ ...o, ...p }));
+  const ref = useRef<HTMLDivElement>(null);
+  // La fiche s'ouvre en haut de la liste : on la fait défiler à l'écran.
+  useEffect(() => { ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
+  // Saisir une échéance active le suivi par date (sinon la qualification restait « sans échéance »).
+  const setEch = (d: string) => s(d ? { echeance: d, mode: q.mode === 'expiree' && d < today() ? 'expiree' : 'echeance' } : { echeance: d });
   return (
+    <div ref={ref} style={{ scrollMarginTop: '12px' }}>
     <Card title={q.nom || 'Nouvelle qualification'} class="edit">
       <div class="grid">
         <Field label="Intitulé"><input value={q.nom} onInput={(e) => s({ nom: (e.target as HTMLInputElement).value })} /></Field>
         <Field label="Suivi"><Select value={q.mode} options={{ echeance: "Date d'échéance", aucune: 'Sans échéance', expiree: 'Expirée (suivi « depuis »)' }} onChange={(m: any) => s({ mode: m })} /></Field>
-        <Field label="Délivrance / dernier contrôle"><input type="date" value={q.delivrance} onInput={(e) => s({ delivrance: (e.target as HTMLInputElement).value })} /></Field>
-        <Field label="Échéance"><input type="date" value={q.echeance} onInput={(e) => s({ echeance: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Date d'examen / délivrance / dernier contrôle"><input type="date" value={q.delivrance} onInput={(e) => s({ delivrance: (e.target as HTMLInputElement).value })} onChange={(e) => s({ delivrance: (e.target as HTMLInputElement).value })} /></Field>
+        <Field label="Échéance"><input type="date" value={q.echeance} onInput={(e) => setEch((e.target as HTMLInputElement).value)} onChange={(e) => setEch((e.target as HTMLInputElement).value)} /></Field>
         <Field label="Rappels (jours avant, séparés par des virgules)"><input value={q.preavis.join(', ')} onChange={(e) => s({ preavis: (e.target as HTMLInputElement).value.split(/[,; ]+/).map(Number).filter((n) => n > 0) })} /></Field>
         <Field label="Régime"><Select value={q.regime} options={REGIMES} onChange={(r: Regime) => s({ regime: r })} /></Field>
         <Field label="Obtenue en cadre"><Select value={q.cadre} options={{ civil: 'Civil', militaire: 'Militaire' }} onChange={(r: any) => s({ cadre: r })} /></Field>
@@ -250,6 +256,7 @@ function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
         <button class="btn primary" onClick={async () => { await put('qualifs', q); onClose(); }}>Enregistrer</button>
       </div>
     </Card>
+    </div>
   );
 }
 export { Toggle, echeanceAction };
