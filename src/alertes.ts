@@ -190,7 +190,7 @@ export function alertesQualifs(j = today()): Alerte[] {
 }
 
 // ---------- Expérience calculée depuis le carnet ----------
-// Limites d'heures de vol : 100 h par mois, 250 h par trimestre, 700 h par an (mois, trimestre et année civils, tous vols)
+// Limites d'heures de vol militaires : 100 h par mois, 250 h par trimestre, 700 h par an (mois, trimestre et année civils)
 export const LIMITES_HEURES = [
   { id: 'mois', titre: 'Mois', limite: 100 },
   { id: 'trimestre', titre: 'Trimestre', limite: 250 },
@@ -202,7 +202,7 @@ export function heuresPeriodes(j = today()) {
   const deb = { mois: j.slice(0, 7), trimestre: `${y}-${String(q * 3 + 1).padStart(2, '0')}`, annee: y };
   const fin = { mois: j.slice(0, 7), trimestre: `${y}-${String(q * 3 + 3).padStart(2, '0')}`, annee: y };
   const libelle = { mois: `${MOIS_FR[m - 1]} ${y}`, trimestre: `${q + 1}${q ? 'e' : 'er'} trimestre ${y}`, annee: `année ${y}` };
-  const vols = list<Vol>('vols').filter((v) => v.date);
+  const vols = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire');
   return LIMITES_HEURES.map((l) => {
     const d = deb[l.id], f = fin[l.id];
     const min = vols.filter((v) => v.date.slice(0, d.length) >= d && v.date.slice(0, f.length) <= f).reduce((a, v) => a + v.total, 0);
@@ -257,12 +257,12 @@ export function alertesExperience(j = today()): Alerte[] {
       progres: [{ label: 'Heures', fait: n.total, requis: n.objTotal * 60, fmt: 'hm' }, { label: 'Dont nuit', fait: n.nuit, requis: n.objNuit * 60, fmt: 'hm' }],
     });
   }
-  for (const p of heuresPeriodes(j)) {
+  if (reglages().profilMarine.actif) for (const p of heuresPeriodes(j)) {
     const reste = p.limite * 60 - p.vol;
     out.push({
       id: 'lim-' + p.id, groupe: 'Limites d\'heures de vol', niveau: reste < 0 ? 'rouge' : reste < p.limite * 6 ? 'orange' : 'vert',
       titre: `Limite de ${p.limite} h par ${p.id === 'annee' ? 'an' : p.id}`,
-      detail: `${hm(p.vol, '0:00')} volées (${p.periode}), ` + (reste >= 0 ? `${hm(reste, '0:00')} restantes.` : `limite dépassée de ${hm(-reste, '0:00')}.`),
+      detail: `${hm(p.vol, '0:00')} militaires volées (${p.periode}), ` + (reste >= 0 ? `${hm(reste, '0:00')} restantes.` : `limite dépassée de ${hm(-reste, '0:00')}.`),
     });
   }
   // Par type ou classe sur 90 jours (dernier vol)

@@ -59,7 +59,7 @@ export function JaugeHeures({ titre, periode, vol, limite }: { titre: string; pe
         <text x="65" y="84" class="sub">{reste >= 0 ? 'restantes' : 'de dépassement'}</text>
       </svg>
       <div class="jt">{titre}</div>
-      <div class="jd">{periode} : {h(vol)} volées sur {limite} h</div>
+      <div class="jd">{periode} : {h(vol)} militaires sur {limite} h</div>
     </div>
   );
 }
