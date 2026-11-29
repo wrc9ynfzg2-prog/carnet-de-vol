@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
-import { openStore, get, put } from './store';
-import type { TypeAvion } from './model';
+import { openStore, get, put, recalcQualifs } from './store';
+import { addMonths, type TypeAvion, type Qualif } from './model';
 import { loadAerodromes } from './aero';
 import { initSync } from './sync';
 import { App } from './ui/App';
@@ -29,4 +29,17 @@ async function migrations() {
     const t = get<TypeAvion>('types', code);
     if (t && t.civilAussi === undefined) await put('types', { ...t, civilAussi: true } as TypeAvion);
   }
+  // Échéances médicales militaires : CEMPN (2 ans) et VSU (6 mois, renouvelée par le CEMPN).
+  // Dernière visite = date de la visite classe 1 (son échéance moins 12 mois si la date n'est pas notée).
+  const med1 = get<Qualif>('qualifs', 'q-med1');
+  const visite = med1 ? med1.delivrance || (med1.echeance ? addMonths(med1.echeance, -12) : '') : '';
+  const base = { updatedAt: 0, regime: 'militaire' as const, cadre: 'militaire' as const, mode: 'echeance' as const, delivrance: visite, echeance: '', preavis: [90, 30] };
+  if (!get('qualifs', 'q-cempn')) await put('qualifs', { ...base, id: 'q-cempn', nom: 'CEMPN (aptitude médicale militaire)', code: 'CEMPN', validiteMois: 24, notes: 'échéance médicale, 2 ans' } as Qualif);
+  if (!get('qualifs', 'q-vsu')) await put('qualifs', { ...base, id: 'q-vsu', nom: 'VSU (visite médicale)', code: 'VSU', validiteMois: 6, renouveleePar: 'CEMPN', notes: 'échéance médicale, 6 mois, renouvelée par chaque CEMPN' } as Qualif);
+  // Date de dernière visite reprise de la classe 1 tant qu'aucune date n'a été saisie
+  for (const id of ['q-cempn', 'q-vsu']) {
+    const q = get<Qualif>('qualifs', id);
+    if (q && !q.delivrance && !q.echeance && visite) await put('qualifs', { ...q, delivrance: visite } as Qualif);
+  }
+  await recalcQualifs();
 }

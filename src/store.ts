@@ -183,3 +183,28 @@ export async function saveWithJournal<T extends Vol | Seance>(c: 'vols' | 'seanc
   item.journal = j;
   await put(c, item);
 }
+
+// Échéances calculées : dernière date (ou celle de l'échéance qui la renouvelle, si plus récente) + validité.
+export function echeanceCalculee(q: import('./model').Qualif, toutes: import('./model').Qualif[]): string | undefined {
+  if (!q.validiteMois) return undefined;
+  let d = q.delivrance;
+  if (q.renouveleePar) {
+    const o = toutes.find((x) => x.code === q.renouveleePar && x.code !== q.code);
+    if (o?.delivrance && o.delivrance > (d || '')) d = o.delivrance;
+  }
+  return d ? addMonthsS(d, q.validiteMois) : undefined;
+}
+function addMonthsS(d: string, n: number) {
+  const [y, m, j] = d.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+  dt.setUTCDate(Math.min(j, last));
+  return dt.toISOString().slice(0, 10);
+}
+export async function recalcQualifs() {
+  const qs = list<import('./model').Qualif>('qualifs');
+  for (const q of qs) {
+    const e = echeanceCalculee(q, qs);
+    if (e && (e !== q.echeance || q.mode !== 'echeance')) await put('qualifs', { ...q, echeance: e, mode: 'echeance' } as import('./model').Qualif);
+  }
+}

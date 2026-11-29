@@ -160,6 +160,8 @@ export interface Qualif extends Base {
   preavis: number[]; // jours avant échéance
   code: string; // SEP, IRSE, MED1... sert aux calculs
   notes: string;
+  validiteMois?: number; // si renseigné : échéance = dernière date + validité
+  renouveleePar?: string; // code d'une autre échéance dont le passage renouvelle celle-ci (ex. VSU par CEMPN)
 }
 
 export interface Realisation extends Base {

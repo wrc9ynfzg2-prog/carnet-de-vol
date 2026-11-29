@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { Jauge } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
 import { alertesQualifs, alertesExperience, alertesMarine, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
-import { list, put, remove, get, reglages } from '../store';
+import { list, put, remove, get, reglages, recalcQualifs, echeanceCalculee } from '../store';
 import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso } from '../model';
 
 import { telecharger } from '../sauvegarde';
@@ -243,17 +243,19 @@ function EditQualif({ q: q0, onClose }: { q: Qualif; onClose: () => void }) {
         <Field label="Intitulé"><input value={q.nom} onInput={(e) => s({ nom: (e.target as HTMLInputElement).value })} /></Field>
         <Field label="Suivi"><Select value={q.mode} options={{ echeance: "Date d'échéance", aucune: 'Sans échéance', expiree: 'Expirée (suivi « depuis »)' }} onChange={(m: any) => s({ mode: m })} /></Field>
         <Field label="Date d'examen / délivrance / dernier contrôle"><input type="date" value={q.delivrance} onInput={(e) => s({ delivrance: (e.target as HTMLInputElement).value })} onChange={(e) => s({ delivrance: (e.target as HTMLInputElement).value })} /></Field>
-        <Field label="Échéance"><input type="date" value={q.echeance} onInput={(e) => setEch((e.target as HTMLInputElement).value)} onChange={(e) => setEch((e.target as HTMLInputElement).value)} /></Field>
+        <Field label="Échéance" hint={q.validiteMois ? `calculée : ${dateFr(echeanceCalculee(q, list<Qualif>('qualifs').map((x) => (x.id === q.id ? q : x))) || '')}` : undefined}><input type="date" value={q.echeance} onInput={(e) => setEch((e.target as HTMLInputElement).value)} onChange={(e) => setEch((e.target as HTMLInputElement).value)} /></Field>
         <Field label="Rappels (jours avant, séparés par des virgules)"><input value={q.preavis.join(', ')} onChange={(e) => s({ preavis: (e.target as HTMLInputElement).value.split(/[,; ]+/).map(Number).filter((n) => n > 0) })} /></Field>
         <Field label="Régime"><Select value={q.regime} options={REGIMES} onChange={(r: Regime) => s({ regime: r })} /></Field>
         <Field label="Obtenue en cadre"><Select value={q.cadre} options={{ civil: 'Civil', militaire: 'Militaire' }} onChange={(r: any) => s({ cadre: r })} /></Field>
+        <Field label="Validité (mois)" hint="si renseignée, l'échéance se calcule depuis la dernière date"><input inputMode="numeric" value={q.validiteMois || ''} onInput={(e) => s({ validiteMois: parseInt((e.target as HTMLInputElement).value, 10) || undefined })} /></Field>
+        <Field label="Renouvelée aussi par (code)" hint="ex. CEMPN pour la VSU"><input value={q.renouveleePar || ''} onInput={(e) => s({ renouveleePar: (e.target as HTMLInputElement).value.toUpperCase() || undefined })} /></Field>
         <Field label="Code de calcul" hint="SEP active le suivi de prorogation ; REMA/REMU le remorquage"><input value={q.code} onInput={(e) => s({ code: (e.target as HTMLInputElement).value.toUpperCase() })} /></Field>
       </div>
       <Field label="Notes" wide><input value={q.notes} onInput={(e) => s({ notes: (e.target as HTMLInputElement).value })} /></Field>
       <div class="row">
         <button class="btn" onClick={onClose}>Annuler</button>
         {get('qualifs', q.id) && <button class="btn danger" onClick={async () => { if (confirm('Supprimer ?')) { await remove('qualifs', q.id); onClose(); } }}>Supprimer</button>}
-        <button class="btn primary" onClick={async () => { await put('qualifs', q.echeance && q.mode === 'aucune' ? ({ ...q, mode: 'echeance' } as Qualif) : q); onClose(); }}>Enregistrer</button>
+        <button class="btn primary" onClick={async () => { await put('qualifs', q.echeance && q.mode === 'aucune' ? ({ ...q, mode: 'echeance' } as Qualif) : q); await recalcQualifs(); onClose(); }}>Enregistrer</button>
       </div>
     </Card>
     </div>
