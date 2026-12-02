@@ -88,7 +88,7 @@ export function Echeances() {
               </li>
             ))}
           </ul>
-          <p class="hint">Règles citées de mémoire (FCL.060, FCL.740.A, FCL.710, FCL.805, SFCL.160), à vérifier sur les textes en vigueur. La prorogation SEP compte les avions monomoteurs à pistons monopilotes, tous régimes. Norme A et limites d'heures : vols militaires uniquement ; limites sur mois, trimestre et année civils.</p>
+          <p class="hint">Règles citées de mémoire (FCL.060, FCL.740.A, FCL.710, FCL.805, SFCL.160), à vérifier sur les textes en vigueur. La prorogation SEP compte les avions monomoteurs à pistons monopilotes, le TMG et les ULM multiaxes (sauf pour l'heure avec instructeur, qui ne peut pas se faire sur ULM). Norme A et limites d'heures : vols militaires uniquement ; limites sur mois, trimestre et année civils.</p>
         </Card>
         </>
       )}

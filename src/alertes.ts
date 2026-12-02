@@ -278,13 +278,15 @@ export function alertesExperience(j = today()): Alerte[] {
     const ouvert = j >= debut;
     const vs = volsEntre(vols, addDays(debut, -1), j > sep.echeance ? sep.echeance : j).filter((v) => {
       const t = typeDe(v);
-      return (v.categorie === 'avion' && t?.moteurs !== 'ME' && t?.equipage !== 'MP' && !t?.turbine) || v.categorie === 'tmg';
+      // ULM classe 3 (multiaxes) compris : heures, CDB, décollages et atterrissages (DSAC, AMC EASA ED 2020/005/R)
+      return (v.categorie === 'avion' && t?.moteurs !== 'ME' && t?.equipage !== 'MP' && !t?.turbine) || v.categorie === 'tmg' || v.categorie === 'ulm';
     });
     const tot = vs.reduce((a, v) => a + v.total, 0);
     const pic = vs.reduce((a, v) => a + picEasa(v), 0);
     const d = vs.reduce((a, v) => a + decTot(v), 0);
     const at = vs.reduce((a, v) => a + attTot(v), 0);
-    const fi = vs.some((v) => v.fn.dual >= 60);
+    // L'heure de remise à niveau avec FI/CRI ne peut pas se faire sur ULM
+    const fi = vs.some((v) => v.fn.dual >= 60 && v.categorie !== 'ulm');
     const ok = tot >= 720 && pic >= 360 && d >= 12 && at >= 12 && fi;
     out.push({
       id: 'sep-xp', groupe: 'Prorogation', niveau: !ouvert ? 'gris' : ok ? 'vert' : 'orange',
