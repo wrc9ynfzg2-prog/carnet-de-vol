@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go } from './kit';
 import { get, list, put, remove, saveWithJournal, reglages } from '../store';
-import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId } from '../model';
-import { calcNuit, searchAd, findAd, Ad } from '../aero';
+import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr } from '../model';
+import { calcNuit, nuitAero, searchAd, findAd, Ad } from '../aero';
 import { actionsSuivies, ActionPeriodique, classeApproche } from '../alertes';
 
 function actionActive(a: ActionPeriodique) {
@@ -186,6 +186,7 @@ export function FormVol({ id }: { id: string }) {
           <Field label="IFR"><div class="row"><HmInput value={v.ifr} onChange={(m) => maj({ ifr: m })} /><button type="button" class="btn small" onClick={() => maj({ ifr: v.total })}>= total</button></div></Field>
         </div>
         {msg && <p class="hint">{msg}</p>}
+        <NuitAeroInfo v={v} />
       </Card>
 
       <Card title="Décollages, atterrissages et approches">
@@ -277,12 +278,23 @@ const TYPES_APP = ['ILS', 'LOC', 'VOR', 'VOR/DME', 'NDB', 'TACAN', 'RNP LNAV', '
 // de jour et finir de nuit) : propose seulement le premier décollage et le dernier atterrissage s'il n'y a rien.
 function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean }): Vol {
   const n = { ...v, nuit: Math.min(c.nuit, v.total || c.nuit) };
-  // En équipage (multimoteur ou multipilote), le pilote note lui-même ce qu'il a fait aux commandes
-  const t = get<TypeAvion>('types', v.typeCode);
-  if (t && (t.moteurs === 'ME' || t.equipage === 'MP')) return n;
   if (!v.decJour && !v.decNuit) Object.assign(n, c.decNuit ? { decNuit: 1 } : { decJour: 1 });
   if (!v.attJour && !v.attNuit) Object.assign(n, c.attNuit ? { attNuit: 1 } : { attJour: 1 });
   return n;
+}
+
+// Heures de nuit aéronautique aux terrains et moment (jour/nuit) du décollage et de l'atterrissage
+function NuitAeroInfo({ v }: { v: Vol }) {
+  const terr = [...new Set([v.dep, v.arr].filter(Boolean))];
+  const lignes = terr.map((c) => [c, nuitAero(v.date, c)] as const).filter(([, n]) => n);
+  if (!v.date || !lignes.length) return null;
+  const c = calcNuit(v.date, v.dep, v.depTime, v.arr, v.arrTime);
+  return (
+    <p class="hint">
+      Nuit aéronautique (UTC) le {dateFr(v.date)} : {lignes.map(([code, n]) => `${code} ${n!.debut} → ${n!.fin}`).join(' · ')}
+      {c && <><br />Décollage de {c.decNuit ? 'nuit' : 'jour'}, atterrissage de {c.attNuit ? 'nuit' : 'jour'}.</>}
+    </p>
+  );
 }
 
 function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {

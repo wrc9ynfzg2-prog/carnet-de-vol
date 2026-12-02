@@ -100,3 +100,17 @@ export function distanceNm(a: Ad, b: Ad): number {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+
+// Heures UTC de la nuit aéronautique à un terrain pour une date : début = fin du crépuscule civil du soir,
+// fin = début du crépuscule civil du matin (le lendemain). null si soleil de minuit / nuit polaire.
+export function nuitAero(date: string, code: string): { debut: string; fin: string } | null {
+  const a = findAd(code);
+  if (!a || !date) return null;
+  const midi = new Date(`${date}T12:00:00Z`);
+  const t = SunCalc.getTimes(midi, a.lat, a.lon);
+  const t2 = SunCalc.getTimes(new Date(midi.getTime() + 86400000), a.lat, a.lon);
+  const f = (d: Date) => (d && !isNaN(d.getTime()) ? d.toISOString().slice(11, 16) : '');
+  const debut = f(t.dusk), fin = f(t2.dawn);
+  if (!debut || !fin) return null;
+  return { debut, fin };
+}
