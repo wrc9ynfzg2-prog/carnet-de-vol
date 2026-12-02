@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Jauge, JaugeHeures, JaugeObjectif } from './Jauge';
+import { Jauge, JaugeHeures, JaugeNormeA } from './Jauge';
 import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
 import { alertesQualifs, alertesExperience, alertesMarine, heuresPeriodes, normeA, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages, recalcQualifs, echeanceCalculee } from '../store';
@@ -67,9 +67,8 @@ export function Echeances() {
       {onglet === 'xp' && (
         <>
         {reg.profilMarine.actif && (() => { const n = normeA(); return (
-          <div class="jauges">
-            <JaugeObjectif titre="Norme A : Jour + Nuit" fait={n.total} objectif={n.objTotal} detail={`${hm(n.total, '0:00')} sur 70 h, 4 mois glissants`} />
-            <JaugeObjectif titre="Norme A : Nuit" fait={n.nuit} objectif={n.objNuit} detail={`${hm(n.nuit, '0:00')} sur 4 h de nuit`} />
+          <div class="jauges un">
+            <JaugeNormeA total={n.total} nuit={n.nuit} objTotal={n.objTotal} objNuit={n.objNuit} />
           </div>
         ); })()}
         {reg.profilMarine.actif && <div class="jauges trois">

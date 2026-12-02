@@ -92,3 +92,29 @@ export function JaugeObjectif({ titre, fait, objectif, detail }: { titre: string
     </div>
   );
 }
+
+// Norme A : anneau extérieur = heures jour + nuit (70 h), anneau intérieur = nuit (4 h)
+export function JaugeNormeA({ total, nuit, objTotal, objNuit }: { total: number; nuit: number; objTotal: number; objNuit: number }) {
+  const R2 = 36, C2 = 2 * Math.PI * R2;
+  const pT = Math.min(100, (total / (objTotal * 60)) * 100), pN = Math.min(100, (nuit / (objNuit * 60)) * 100);
+  const [a, setA] = useState([0, 0]);
+  useEffect(() => { const t = setTimeout(() => setA([pT, pN]), 60); return () => clearTimeout(t); }, [pT, pN]);
+  const col = (p: number) => (p >= 100 ? 'var(--vert)' : p >= 60 ? 'var(--orange)' : 'var(--rouge)');
+  const h = (m: number) => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+  const rT = Math.max(0, objTotal * 60 - total), rN = Math.max(0, objNuit * 60 - nuit);
+  return (
+    <div class="jauge">
+      <svg viewBox="0 0 130 130">
+        <circle cx="65" cy="65" r={R} class="fond" />
+        <circle cx="65" cy="65" r={R} class="valeur" style={{ stroke: col(pT), strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - a[0] / 100)}` }} transform="rotate(-90 65 65)" />
+        <circle cx="65" cy="65" r={R2} class="fond" style={{ strokeWidth: 9 }} />
+        <circle cx="65" cy="65" r={R2} class="valeur" style={{ strokeWidth: 9, stroke: col(pN), strokeDasharray: `${C2}`, strokeDashoffset: `${C2 * (1 - a[1] / 100)}` }} transform="rotate(-90 65 65)" />
+        <text x="65" y="58" class="val" style={{ fill: col(pT), fontSize: '14px' }}>{rT ? 'J+N ' + h(rT) : 'J+N OK'}</text>
+        <text x="65" y="76" class="val" style={{ fill: col(pN), fontSize: '12px' }}>{rN ? 'Nuit ' + h(rN) : 'Nuit OK'}</text>
+      </svg>
+      <div class="jt">Norme A</div>
+      <div class="jd">J+N : {h(total)} / {objTotal} h{rT ? ` (reste ${h(rT)})` : ' ✓'} · Nuit : {h(nuit)} / {objNuit} h{rN ? ` (reste ${h(rN)})` : ' ✓'}</div>
+      <div class="jd">Anneau extérieur J+N, intérieur nuit · au centre : heures restant à faire · 4 mois glissants</div>
+    </div>
+  );
+}
