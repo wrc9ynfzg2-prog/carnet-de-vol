@@ -7,13 +7,24 @@ import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso
 
 import { telecharger } from '../sauvegarde';
 
+// Classement des échéances : par thème, puis par date (la plus proche d'abord), sans échéance et expirées à la fin
+const GROUPES_Q = ['Médical', 'Militaire', 'Licence et qualifications civiles', 'ULM', 'Sans échéance', 'Expirées'];
+function groupeQualif(q?: Qualif): string {
+  if (!q) return 'Licence et qualifications civiles';
+  if (q.mode === 'expiree') return 'Expirées';
+  if (/MED|ECG|AUDIO|CEMPN|VSU/.test(q.code) || /médic|visite|électrocardio|audiogramme/i.test(q.nom)) return 'Médical';
+  if (q.mode === 'aucune' && !q.echeance) return 'Sans échéance';
+  if (q.regime === 'militaire' || q.cadre === 'militaire') return 'Militaire';
+  if (q.regime === 'national') return 'ULM';
+  return 'Licence et qualifications civiles';
+}
+const parDate = (a: Alerte[]) => [...a].sort((x, y) => (x.echeance || '9999').localeCompare(y.echeance || '9999') || x.titre.localeCompare(y.titre));
+
 export function Echeances() {
   const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>('qualifs');
   const [edit, setEdit] = useState<Qualif | null>(null);
   const reg = reglages();
   const qa = alertesQualifs();
-  const ordre: Record<string, number> = { rouge: 0, orange: 1, vert: 2, gris: 3 };
-  const tri = (a: Alerte[]) => [...a].sort((x, y) => ordre[x.niveau] - ordre[y.niveau] || (x.echeance || '9').localeCompare(y.echeance || '9'));
 
   async function ics() {
     const { icsEcheances } = await import('../pdf');
@@ -38,16 +49,18 @@ export function Echeances() {
       {onglet === 'qualifs' && (
         <>
           {edit && <EditQualif q={edit} onClose={() => setEdit(null)} />}
-          <Card title="Licences, qualifications, médical" actions={<button class="btn small" onClick={() => setEdit({ id: newId('q'), updatedAt: 0, nom: '', regime: 'civil', cadre: 'civil', mode: 'echeance', delivrance: '', echeance: '', preavis: [90, 30], code: '', notes: '' })}>+ Ajouter</button>}>
+          {GROUPES_Q.map((g, gi) => { const items = parDate(qa.filter((a) => groupeQualif(get<Qualif>('qualifs', a.id)) === g)); return items.length > 0 && (
+          <Card title={g} actions={gi === 0 ? <button class="btn small" onClick={() => setEdit({ id: newId('q'), updatedAt: 0, nom: '', regime: 'civil', cadre: 'civil', mode: 'echeance', delivrance: '', echeance: '', preavis: [90, 30], code: '', notes: '' })}>+ Ajouter</button> : undefined}>
             <ul class="alertes">
-              {tri(qa).map((a) => (
+              {items.map((a) => (
                 <li onClick={() => setEdit(structuredClone(get<Qualif>('qualifs', a.id)!))} class="click">
                   <Pastille niveau={a.niveau} />
-                  <div><div class="t">{a.titre} <span class={'reg ' + get<Qualif>('qualifs', a.id)?.regime}>{REGIMES[get<Qualif>('qualifs', a.id)?.regime || 'civil'].split(' ')[0]}</span></div><div class="d">{a.detail}</div></div>
+                  <div><div class="t">{a.titre} <span class={'reg ' + get<Qualif>('qualifs', a.id)?.regime}>{get<Qualif>('qualifs', a.id)?.regime === 'national' ? 'ULM' : REGIMES[get<Qualif>('qualifs', a.id)?.regime || 'civil'].split(' ')[0]}</span></div><div class="d">{a.detail}</div></div>
                 </li>
               ))}
             </ul>
           </Card>
+          ); })}
         </>
       )}
 
@@ -115,7 +128,7 @@ function Marine() {
       {unites.map((u) => {
         const deU = al.filter((a) => a.unite === u);
         return (['EQA', 'EPA'] as const).map((fam) => {
-          const lignes = deU.filter((a) => a.groupe === fam);
+          const lignes = deU.filter((a) => a.groupe === fam).sort((x, y) => (x.echeance || '0000').localeCompare(y.echeance || '0000') || x.titre.localeCompare(y.titre));
           const cle = u + fam;
           return (
             <Card title={`${u} · ${fam}`} actions={<button class="btn small" onClick={() => setAjout(ajout === cle ? null : cle)}>+ Ajouter</button>}>
