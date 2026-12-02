@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
-import { openStore, get, put, recalcQualifs } from './store';
-import { addMonths, type TypeAvion, type Qualif } from './model';
+import { openStore, get, put, putMany, list, recalcQualifs } from './store';
+import { addMonths, type TypeAvion, type Qualif, type Vol } from './model';
 import { loadAerodromes } from './aero';
 import { initSync } from './sync';
 import { App } from './ui/App';
@@ -28,6 +28,21 @@ async function migrations() {
   for (const code of ['F50M', 'JS41']) {
     const t = get<TypeAvion>('types', code);
     if (t && t.civilAussi === undefined) await put('types', { ...t, civilAussi: true } as TypeAvion);
+  }
+  // Un décollage par vol (ou un par tour de piste) quand aucun n'est noté (demande du pilote, 2026-12-03) — une seule fois par appareil ;
+  // de nuit si le vol est tout de nuit, ou s'il mêle jour et nuit et décolle le matin
+  if (!localStorage.getItem('migr-dec1')) {
+    const maj: Vol[] = [];
+    for (const v of list<Vol>('vols')) {
+      if (v.decJour + v.decNuit > 0 || !v.total) continue;
+      // tours de piste : autant de décollages que d'atterrissages (TAG compris), jour/nuit comme les atterrissages
+      const aJ = v.attJour + (v.tag || 0), aN = v.attNuit + (v.tagNuit || 0);
+      if (aJ + aN > 0) { maj.push({ ...v, decJour: aJ, decNuit: aN }); continue; }
+      const nuit = v.nuit > 0 && (v.nuit >= v.total || (!!v.depTime && v.depTime < '12:00'));
+      maj.push({ ...v, decJour: nuit ? 0 : 1, decNuit: nuit ? 1 : 0 });
+    }
+    if (maj.length) await putMany('vols', maj);
+    localStorage.setItem('migr-dec1', '1');
   }
   // Échéances médicales militaires : CEMPN (2 ans) et VSU (6 mois, renouvelée par le CEMPN).
   // Dernière visite = date de la visite classe 1 (son échéance moins 12 mois si la date n'est pas notée).
