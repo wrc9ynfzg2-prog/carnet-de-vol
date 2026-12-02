@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Card, Field, Toggle, HmInput, Select, go } from './kit';
 import { reglages, put, list, get, remove, clearAll } from '../store';
-import { Reglages as R, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, REGIMES, Categorie, Regime, newId, hm, dateFr } from '../model';
+import { Reglages as R, Vol, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, REGIMES, Categorie, Regime, newId, hm, dateFr } from '../model';
 import { TypeFields } from './FormVol';
 import { importerJson } from '../sauvegarde';
 import { etat, onSync, connexion, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
@@ -253,6 +253,7 @@ function Sauvegarde() {
         <input type="file" accept=".json,application/json" onChange={lire} />
         {msg && <p class="info">{msg}</p>}
       </Card>
+      <AnnulerImport />
       <Card title="Exporter">
         <a class="btn" href="#/exports">Aller aux exports (PDF, CSV, sauvegarde)</a>
       </Card>
@@ -261,6 +262,44 @@ function Sauvegarde() {
         <button class="btn danger" onClick={async () => { if (confirm('Effacer toutes les données de cet appareil ?') && confirm('Vraiment ? Cette action est définitive sur cet appareil.')) { await clearAll(); go('/'); } }}>Effacer</button>
       </Card>
     </>
+  );
+}
+// Annuler un import : regroupe les vols par import (note du journal) et permet de les supprimer en bloc.
+// La suppression se propage aux autres appareils par la synchronisation.
+function AnnulerImport() {
+  const [, maj] = useState(0);
+  const [msg, setMsg] = useState('');
+  const groupes = new Map<string, { n: number; min: number; du: string; au: string }>();
+  for (const v of list<Vol>('vols')) {
+    const j = v.journal?.[0];
+    if (j?.action !== 'import') continue;
+    const k = (j.note || 'Import').replace(/\s*\(.*\)\s*$/, '');
+    const g = groupes.get(k) || { n: 0, min: 0, du: '9999', au: '' };
+    g.n++; g.min += v.total;
+    if (v.date && v.date < g.du) g.du = v.date;
+    if (v.date && v.date > g.au) g.au = v.date;
+    groupes.set(k, g);
+  }
+  if (!groupes.size) return null;
+  async function supprimer(k: string) {
+    const vs = list<Vol>('vols').filter((v) => v.journal?.[0]?.action === 'import' && (v.journal[0].note || 'Import').replace(/\s*\(.*\)\s*$/, '') === k);
+    if (!confirm(`Supprimer les ${vs.length} vols de « ${k} » ? Les vols saisis à la main ne sont pas touchés.`)) return;
+    for (const v of vs) await remove('vols', v.id);
+    setMsg(`${vs.length} vols supprimés.`);
+    maj((x) => x + 1);
+  }
+  return (
+    <Card title="Annuler un import">
+      <ul class="alertes">
+        {[...groupes].map(([k, g]) => (
+          <li>
+            <div style={{ flex: 1 }}><div class="t">{k}</div><div class="d">{g.n} vols · {hm(g.min, '0:00')} · {g.du !== '9999' ? `du ${dateFr(g.du)} au ${dateFr(g.au)}` : ''}</div></div>
+            <button class="btn small danger" onClick={() => supprimer(k)}>Supprimer</button>
+          </li>
+        ))}
+      </ul>
+      {msg && <p class="info">{msg}</p>}
+    </Card>
   );
 }
 export { get };
