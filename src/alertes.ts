@@ -2,7 +2,6 @@
 import { Vol, Seance, Qualif, Realisation, Reglages, addMonths, addDays, endOfMonth, today, daysBetween, hm, picEasa, dateFr } from './model';
 import { list, reglages, volsTries } from './store';
 import { typeDe } from './stats';
-import { findAd } from './aero';
 
 export type Niveau = 'rouge' | 'orange' | 'vert' | 'gris';
 export interface Alerte {
@@ -82,7 +81,8 @@ export function realisationsDe(actionId: string): string[] {
 }
 
 // EQA/EPA déduits automatiquement des vols militaires
-const etranger = (code: string) => { if (!code) return false; const a = findAd(code); return a ? a.pays !== 'FR' : !/^LF/.test(code); };
+// Étranger = terrain dont le code OACI ne commence pas par LF (règle du pilote)
+const etranger = (code: string) => !!code && !/^LF/i.test(code.trim());
 export function autoDates(actionId: string): string[] {
   const vols = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire');
   if (actionId === 'epa-ifretr') return vols.filter((v) => v.ifr > 0 && (etranger(v.dep) || etranger(v.arr))).map((v) => v.date);
