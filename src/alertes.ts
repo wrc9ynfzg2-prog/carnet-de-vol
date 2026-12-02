@@ -2,6 +2,7 @@
 import { Vol, Seance, Qualif, Realisation, Reglages, addMonths, addDays, endOfMonth, today, daysBetween, hm, picEasa, dateFr } from './model';
 import { list, reglages, volsTries } from './store';
 import { typeDe } from './stats';
+import { findAd } from './aero';
 
 export type Niveau = 'rouge' | 'orange' | 'vert' | 'gris';
 export interface Alerte {
@@ -76,7 +77,30 @@ export function realisationsDe(actionId: string): string[] {
   for (const r of list<Realisation>('realisations')) if (r.action === actionId && r.date) dates.add(r.date);
   for (const v of list<Vol>('vols')) if (v.regime === 'militaire' && v.actions?.includes(actionId) && v.date) dates.add(v.date);
   for (const s of list<Seance>('seances')) if (s.regime === 'militaire' && s.actions?.includes(actionId) && s.date) dates.add(s.date);
+  for (const d of autoDates(actionId)) dates.add(d);
   return [...dates].sort();
+}
+
+// EQA/EPA déduits automatiquement des vols militaires
+const etranger = (code: string) => { if (!code) return false; const a = findAd(code); return a ? a.pays !== 'FR' : !/^LF/.test(code); };
+export function autoDates(actionId: string): string[] {
+  const vols = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire');
+  if (actionId === 'epa-ifretr') return vols.filter((v) => v.ifr > 0 && (etranger(v.dep) || etranger(v.arr))).map((v) => v.date);
+  if (actionId === 'eqa-att') {
+    // 3 atterrissages (TAG compris) dans le mois calendaire : acquis le jour du 3e
+    const out: string[] = [];
+    const parMois = new Map<string, Vol[]>();
+    for (const v of vols) parMois.set(v.date.slice(0, 7), [...(parMois.get(v.date.slice(0, 7)) || []), v]);
+    for (const [, l] of parMois) {
+      let n = 0;
+      for (const v of l.sort((a, b) => (a.date + a.depTime).localeCompare(b.date + b.depTime))) {
+        n += v.attJour + v.attNuit + (v.tag || 0) + (v.tagNuit || 0);
+        if (n >= 3) { out.push(v.date); break; }
+      }
+    }
+    return out;
+  }
+  return [];
 }
 
 // Approche 2D (sans guidage vertical) ou 3D (avec guidage vertical) d'après son libellé
@@ -144,6 +168,12 @@ function niveauEcheance(ech: string | undefined, j: string, preavis: number): Ni
   return 'vert';
 }
 
+function attNuitMois(j: string): string {
+  const l = list<Vol>('vols').filter((v) => v.regime === 'militaire' && v.date && v.date.slice(0, 7) === j.slice(0, 7));
+  const n = l.reduce((a, v) => a + v.attJour + v.attNuit + (v.tag || 0) + (v.tagNuit || 0), 0), nn = l.reduce((a, v) => a + v.attNuit + (v.tagNuit || 0), 0);
+  return `Ce mois-ci : ${n} atterrissage${n > 1 ? 's' : ''} dont ${nn} de nuit${n >= 3 && !nn ? ' (sans nuit : vol de jour uniquement le mois prochain)' : ''} · `;
+}
+
 export function alertesMarine(j = today()): Alerte[] {
   const reg = reglages();
   const p = reg.profilMarine;
@@ -161,7 +191,7 @@ export function alertesMarine(j = today()): Alerte[] {
     out.push({
       id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
-      detail: (derniere ? `${a.compteur ? 'Acquis' : 'Fait'} le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : a.compteur ? 'Pas encore acquis' : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : '') + (compte ? ` · ${compte}` : ''),
+      detail: (a.id === 'eqa-att' ? attNuitMois(j) : '') + (derniere ? `${a.compteur ? 'Acquis' : 'Fait'} le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : a.compteur ? 'Pas encore acquis' : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : '') + (compte ? ` · ${compte}` : ''),
       echeance,
     });
   }
