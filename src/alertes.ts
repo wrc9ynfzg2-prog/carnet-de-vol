@@ -24,6 +24,7 @@ export interface ActionPeriodique {
   mois: (p: Reglages['profilMarine'], date: string) => number;
   activeDepuis: (p: Reglages['profilMarine']) => string | null; // '' = toujours actif ; null = inactif
   regle45j?: boolean;
+  finAnnee?: boolean; // principe de fin d'année : échéance au 31 décembre de l'année obtenue
   note?: string;
   unite: string;
   perso?: boolean;
@@ -31,8 +32,8 @@ export interface ActionPeriodique {
 }
 const toujours = () => '';
 export const ACTIONS: ActionPeriodique[] = [
-  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: 'Conférence de survie', mois: () => 12, activeDepuis: toujours, unite: '28F' },
-  { id: 'eqa-evac', famille: 'EQA', nature: 'SOL', libelle: "Exercice d'évacuation", mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: 'Conférence de survie', mois: () => 12, finAnnee: true, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-evac', famille: 'EQA', nature: 'SOL', libelle: "Exercice d'évacuation", mois: () => 12, finAnnee: true, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-ccp', famille: 'EQA', nature: 'SOL', libelle: 'Contrôle de connaissance particulière', mois: () => 12, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, unite: '28F', note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
   { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours, unite: '28F', compteur: { nb: 3, min2D: 1 } },
@@ -132,6 +133,7 @@ export function echeanceAction(a: ActionPeriodique, p: Reglages['profilMarine'])
     if (a.regle45j && exp && d >= addDays(exp, -45) && d <= exp) exp = endOfMonth(addMonths(exp, m));
     else exp = endOfMonth(addMonths(d, m));
   }
+  if (a.finAnnee && exp) exp = exp.slice(0, 4) + '-12-31';
   return { derniere: dates[dates.length - 1], echeance: exp };
 }
 
