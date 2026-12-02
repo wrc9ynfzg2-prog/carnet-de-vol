@@ -90,7 +90,7 @@ export function ListeVols() {
                   <td>{v.date ? dateFr(v.date) : '?'}</td><td>{v.dep}</td><td class="muted">{v.depTime || v.demiJournee}</td><td>{v.arr}</td><td class="muted">{v.arrTime}</td>
                   <td>{v.typeCode}</td><td>{v.immat}</td><td class="num b">{hm(v.total)}</td><td>{v.cdb}</td>
                   <td class="num">{hm(picEasa(v))}</td><td class="num">{hm(v.fn.copi)}</td><td class="num">{hm(v.fn.dual)}</td><td class="num">{hm(v.nuit)}</td><td class="num">{hm(v.ifr)}</td>
-                  <td class="num">{v.attJour || v.attNuit ? `${v.attJour}/${v.attNuit}` : ''}</td><td><span class={'reg ' + v.regime}>{REGIMES[v.regime].split(' ')[0]}</span></td><td class="muted">{v.affectation}</td>
+                  <td class="num">{v.attJour || v.attNuit ? `${v.attJour}/${v.attNuit}` : ''}</td><td><span class={'reg ' + v.regime}>{v.regime === 'national' ? 'ULM' : REGIMES[v.regime].split(' ')[0]}</span></td><td class="muted">{v.affectation}</td>
                 </tr>
               ))}
             </tbody>

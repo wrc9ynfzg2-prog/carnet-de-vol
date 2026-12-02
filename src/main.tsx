@@ -41,6 +41,11 @@ async function migrations() {
     const q = get<Qualif>('qualifs', id);
     if (q && q.finDeMois === undefined) await put('qualifs', { ...q, finDeMois: true } as Qualif);
   }
+  // CESSAN (5 ans) et refresh piscine (1 an), principe de fin d'année ; dates à saisir par le pilote
+  const mil = { updatedAt: 0, regime: 'militaire' as const, cadre: 'militaire' as const, mode: 'echeance' as const, delivrance: '', echeance: '', preavis: [90, 30], finDeAnnee: true };
+  if (!get('qualifs', 'q-cessan')) await put('qualifs', { ...mil, id: 'q-cessan', nom: 'CESSAN', code: 'CESSAN', validiteMois: 60, notes: '5 ans, principe de fin d\'année' } as Qualif);
+  if (!get('qualifs', 'q-piscine')) await put('qualifs', { ...mil, id: 'q-piscine', nom: 'Refresh piscine', code: 'PISCINE', validiteMois: 12, renouveleePar: 'CESSAN', notes: '1 an, principe de fin d\'année, renouvelé par chaque CESSAN' } as Qualif);
+  { const q = get<Qualif>('qualifs', 'q-piscine'); if (q && q.renouveleePar === undefined) await put('qualifs', { ...q, renouveleePar: 'CESSAN' } as Qualif); }
   // Date de dernière visite reprise de la classe 1 tant qu'aucune date n'a été saisie
   for (const id of ['q-cempn', 'q-vsu']) {
     const q = get<Qualif>('qualifs', id);

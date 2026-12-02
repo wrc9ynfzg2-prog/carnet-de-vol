@@ -194,6 +194,7 @@ export function echeanceCalculee(q: import('./model').Qualif, toutes: import('./
   }
   if (!d) return undefined;
   const e = addMonthsS(d, q.validiteMois);
+  if (q.finDeAnnee) return e.slice(0, 4) + '-12-31';
   if (!q.finDeMois) return e;
   const [y, m] = e.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);

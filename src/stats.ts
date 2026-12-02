@@ -23,8 +23,9 @@ export function categoriesPresentes(): Record<string, string> {
   return Object.fromEntries(Object.entries(CATEGORIES).filter(([k]) => s.has(k as Categorie)));
 }
 export function regimesPresents(): Record<string, string> {
+  // Le régime national = les heures ULM : déjà filtrables par la catégorie, on ne le propose pas en double
   const s = new Set(list<Vol>('vols').map((v) => v.regime));
-  return Object.fromEntries(Object.entries(REGIMES).filter(([k]) => s.has(k as Regime)));
+  return Object.fromEntries(Object.entries(REGIMES).filter(([k]) => k !== 'national' && s.has(k as Regime)));
 }
 
 // Vol militaire sur un type où le pilote détient la QT civile : compté en civil ET en militaire
@@ -150,7 +151,7 @@ export function cle(v: Vol, d: Dimension): string {
   const ty = typeDe(v);
   switch (d) {
     case 'categorie': return CATEGORIES[v.categorie];
-    case 'regime': return civilAussi(v) ? 'Militaire + civil (QT civile)' : REGIMES[v.regime];
+    case 'regime': return civilAussi(v) ? 'Militaire + civil (QT civile)' : v.regime === 'national' ? 'ULM' : REGIMES[v.regime];
     case 'typeCode': return v.typeCode || '—';
     case 'immat': return v.immat || '—';
     case 'affectation': return v.affectation || '—';

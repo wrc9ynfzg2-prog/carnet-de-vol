@@ -149,8 +149,9 @@ export function FormVol({ id }: { id: string }) {
               <option value="__new">+ Nouveau type…</option>
             </select>
           </Field>
-          <Field label="Catégorie"><Select value={v.categorie} options={CATEGORIES} onChange={(c: Categorie) => maj({ categorie: c })} /></Field>
-          <Field label="Régime"><Select value={v.regime} options={REGIMES} onChange={(r: Regime) => maj({ regime: r })} /></Field>
+          <Field label="Catégorie"><Select value={v.categorie} options={CATEGORIES} onChange={(c: Categorie) => maj(c === 'ulm' ? { categorie: c, regime: 'national' } : { categorie: c, regime: v.regime === 'national' ? 'civil' : v.regime })} /></Field>
+          {/* ULM classe 3 = régime national : une seule notion, pas de choix à faire */}
+          {v.categorie !== 'ulm' && <Field label="Régime"><Select value={v.regime} options={Object.fromEntries(Object.entries(REGIMES).filter(([k]) => k !== 'national'))} onChange={(r: Regime) => maj({ regime: r })} /></Field>}
           <Field label="Affectation / club">
             <input list="affs" value={v.affectation} onInput={(e) => maj({ affectation: (e.target as HTMLInputElement).value })} />
             <datalist id="affs">{affectations.map((a) => <option value={a} />)}</datalist>
