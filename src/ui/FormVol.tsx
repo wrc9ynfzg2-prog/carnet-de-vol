@@ -277,6 +277,9 @@ const TYPES_APP = ['ILS', 'LOC', 'VOR', 'VOR/DME', 'NDB', 'TACAN', 'RNP LNAV', '
 // de jour et finir de nuit) : propose seulement le premier décollage et le dernier atterrissage s'il n'y a rien.
 function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean }): Vol {
   const n = { ...v, nuit: Math.min(c.nuit, v.total || c.nuit) };
+  // En équipage (multimoteur ou multipilote), le pilote note lui-même ce qu'il a fait aux commandes
+  const t = get<TypeAvion>('types', v.typeCode);
+  if (t && (t.moteurs === 'ME' || t.equipage === 'MP')) return n;
   if (!v.decJour && !v.decNuit) Object.assign(n, c.decNuit ? { decNuit: 1 } : { decJour: 1 });
   if (!v.attJour && !v.attNuit) Object.assign(n, c.attNuit ? { attNuit: 1 } : { attJour: 1 });
   return n;

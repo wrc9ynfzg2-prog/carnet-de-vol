@@ -44,6 +44,16 @@ async function migrations() {
     if (maj.length) await putMany('vols', maj);
     localStorage.setItem('migr-dec1', '1');
   }
+  // Avions exploités en équipage (E121, JS41, Falcon) : pas de décollage si aucun atterrissage noté,
+  // c'est l'autre pilote qui était aux commandes (FCL.060 : seul aux commandes) — 2026-12-03
+  if (!localStorage.getItem('migr-dec2')) {
+    const maj: Vol[] = [];
+    for (const v of list<Vol>('vols'))
+      if (['EMB121', 'JS41', 'F50M'].includes(v.typeCode) && v.attJour + v.attNuit + (v.tag || 0) + (v.tagNuit || 0) === 0 && v.decJour + v.decNuit > 0)
+        maj.push({ ...v, decJour: 0, decNuit: 0 });
+    if (maj.length) await putMany('vols', maj);
+    localStorage.setItem('migr-dec2', '1');
+  }
   // Échéances médicales militaires : CEMPN (2 ans) et VSU (6 mois, renouvelée par le CEMPN).
   // Dernière visite = date de la visite classe 1 (son échéance moins 12 mois si la date n'est pas notée).
   const med1 = get<Qualif>('qualifs', 'q-med1');
