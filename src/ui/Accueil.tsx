@@ -3,7 +3,8 @@ import { volsTries, list } from '../store';
 import { totaux, reportsActifs, ajouterReport, estCivil } from '../stats';
 import { toutesAlertes, alertesMarine } from '../alertes';
 import { Jauge } from './Jauge';
-import { CATEGORIES, Categorie, hm, dateFr, Seance, picEasa } from '../model';
+import { CATEGORIES, Categorie, hm, dateFr, Seance, picEasa, Vol, addMonths, today } from '../model';
+import type { Alerte } from '../alertes';
 import { LigneVol } from './ListeVols';
 
 export function Accueil() {
@@ -42,6 +43,7 @@ export function Accueil() {
   return (
     <div class="page">
       <h1>Carnet de vol</h1>
+      <TableauDeBord marine={marineToutes} />
       <div class="tiles">
         {cats.map(({ c, t, mil, civ }) => (
           <div class="tile">
@@ -62,12 +64,6 @@ export function Accueil() {
 
       <Card title="À surveiller" actions={<a href="#/echeances">Tout voir ›</a>}>
         {alertes.length === 0 && !marine.length && <p class="muted">Rien d'urgent.</p>}
-        {marineToutes.length > 0 && (
-          <a class="jauges petit" href="#/echeances">
-            <Jauge titre="EQA" alertes={marineToutes.filter((a) => a.groupe === 'EQA')} />
-            <Jauge titre="EPA" alertes={marineToutes.filter((a) => a.groupe === 'EPA')} />
-          </a>
-        )}
         {false && marine.length > 0 && (
           <ul class="alertes">
             <li class="click" onClick={() => (location.hash = '/echeances')}>
@@ -99,5 +95,39 @@ export function Accueil() {
         {vols.length > 0 && <p class="muted">Dernier vol le {dateFr(derniers[0]?.date)} · {vols.length} vols enregistrés · PIC total {hm(vols.reduce((a, v) => a + picEasa(v), 0))} (hors reports)</p>}
       </Card>
     </div>
+  );
+}
+
+// Tableau de bord : EQA/EPA et heures sur 1, 4 et 12 mois glissants
+function TableauDeBord({ marine }: { marine: Alerte[] }) {
+  const j = today();
+  const per = [1, 4, 12].map((m) => addMonths(j, -m));
+  const vols = list<Vol>('vols').filter((v) => v.date && v.date <= j);
+  const lignes: [string, (v: Vol) => number][] = [
+    ['Militaire', (v) => (v.regime === 'militaire' ? v.total : 0)],
+    ['Avion', (v) => (v.categorie === 'avion' ? v.total : 0)],
+    ['ULM', (v) => (v.categorie === 'ulm' ? v.total : 0)],
+    ['IFR', (v) => v.ifr],
+    ['Total', (v) => v.total],
+  ];
+  const somme = (f: (v: Vol) => number, du: string) => vols.filter((v) => v.date > du).reduce((a, v) => a + f(v), 0);
+  return (
+    <Card title="Tableau de bord">
+      {marine.length > 0 && (
+        <a class="jauges petit" href="#/echeances">
+          <Jauge titre="EQA" alertes={marine.filter((a) => a.groupe === 'EQA')} />
+          <Jauge titre="EPA" alertes={marine.filter((a) => a.groupe === 'EPA')} />
+        </a>
+      )}
+      <table class="tdb">
+        <thead><tr><th>Heures</th><th>Dernier mois</th><th>4 mois</th><th>12 mois</th></tr></thead>
+        <tbody>
+          {lignes.map(([l, f]) => (
+            <tr class={l === 'Total' ? 'tot' : ''}><td>{l}</td>{per.map((d) => <td class="num">{hm(somme(f, d), '0:00')}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="hint">Périodes glissantes jusqu'à aujourd'hui. Avion = tous régimes ; militaire = vols notés militaires.</p>
+    </Card>
   );
 }
