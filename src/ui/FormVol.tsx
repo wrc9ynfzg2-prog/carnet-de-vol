@@ -5,6 +5,9 @@ import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Foncti
 import { calcNuit, nuitAero, searchAd, findAd, Ad } from '../aero';
 import { actionsSuivies, ActionPeriodique, classeApproche } from '../alertes';
 
+// EQA/EPA calculés automatiquement à partir des infos du vol : pas de case à cocher
+const AUTO_VOL = ['eqa-att', 'epa-ifretr'];
+
 function actionActive(a: ActionPeriodique) {
   const d = a.activeDepuis(reglages().profilMarine);
   return d !== null;
@@ -217,10 +220,11 @@ export function FormVol({ id }: { id: string }) {
       {militaire && (
         <Card title="EQA / EPA réalisés pendant ce vol">
           <div class="checks">
-            {actionsSuivies().filter((a) => a.nature === 'VOL' && actionActive(a) && !a.compteur).map((a) => (
+            {actionsSuivies().filter((a) => a.nature === 'VOL' && actionActive(a) && !a.compteur && !AUTO_VOL.includes(a.id)).map((a) => (
               <Toggle value={v.actions.includes(a.id)} label={`${a.unite} ${a.famille} · ${a.libelle}`} onChange={(b) => maj({ actions: b ? [...v.actions, a.id] : v.actions.filter((x) => x !== a.id) })} />
             ))}
           </div>
+                  <p class="hint">Calculés automatiquement à partir de ce vol : 3 atterrissages dans le mois, approches 2D/3D, IFR à l'étranger (terrain hors LF).</p>
         </Card>
       )}
 
