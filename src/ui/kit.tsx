@@ -1,7 +1,7 @@
 import { useEffect, useState, useReducer } from 'preact/hooks';
 import { ComponentChildren } from 'preact';
-import { subscribe } from '../store';
-import { hm, parseHm } from '../model';
+import { subscribe, reglages } from '../store';
+import { hm, parseHm, dec, parseDec } from '../model';
 
 export function useStore() {
   const [, force] = useReducer((x: number, _a: number) => x + 1, 0);
@@ -43,17 +43,26 @@ export function Field(p: { label: string; children: ComponentChildren; hint?: st
 }
 
 export function HmInput(p: { value: number; onChange: (m: number) => void; placeholder?: string; disabled?: boolean }) {
-  const [txt, setTxt] = useState(hm(p.value));
+  // Saisie en heures décimales par défaut (Réglages > Préférences de saisie), sinon h:mm
+  const decimal = reglages().saisieDecimale !== false;
+  const aff = (m: number) => (decimal ? dec(m) : hm(m));
+  const [txt, setTxt] = useState(aff(p.value));
   const [focus, setFocus] = useState(false);
   useEffect(() => {
-    if (!focus) setTxt(hm(p.value));
-  }, [p.value, focus]);
+    if (!focus) setTxt(aff(p.value));
+  }, [p.value, focus, decimal]);
   return (
     <input
-      class="hm" inputMode="decimal" placeholder={p.placeholder ?? '0:00'} value={txt} disabled={p.disabled}
+      class="hm" inputMode="decimal" placeholder={p.placeholder ?? (decimal ? '0,0' : '0:00')} value={txt} disabled={p.disabled}
       onFocus={(e) => { setFocus(true); (e.target as HTMLInputElement).select(); }}
       onInput={(e) => setTxt((e.target as HTMLInputElement).value)}
-      onBlur={() => { setFocus(false); const m = parseHm(txt); if (m !== p.value) p.onChange(m); setTxt(hm(m)); }}
+      onBlur={() => {
+        setFocus(false);
+        if (txt === aff(p.value)) return; // texte inchangé : on garde la valeur exacte (pas d'arrondi)
+        const m = decimal ? parseDec(txt) : parseHm(txt);
+        if (m !== p.value) p.onChange(m);
+        setTxt(aff(m));
+      }}
     />
   );
 }

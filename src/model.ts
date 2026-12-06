@@ -191,6 +191,7 @@ export interface Reglages extends Base {
   };
   actionsPerso: ActionPerso[];
   heureLocale: boolean;
+  saisieDecimale: boolean; // saisie des temps en heures décimales (1,5 = 1 h 30)
 }
 
 export interface ActionPerso {
@@ -231,6 +232,7 @@ export function defaultReglages(): Reglages {
     profilMarine: { actif: true, fami: '', volGroupe: '', pisteCourte: '', nuitStd: false, unites: ['28F'] },
     actionsPerso: [],
     heureLocale: false,
+    saisieDecimale: true,
   };
 }
 
@@ -240,6 +242,18 @@ export function hm(min: number | undefined | null, vide = ''): string {
   const s = min < 0 ? '-' : '';
   const m = Math.abs(Math.round(min));
   return `${s}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+// Heures décimales : 90 min -> « 1,5 » ; 85 min -> « 1,42 » (2 décimales au plus)
+export function dec(min: number | undefined | null, vide = ''): string {
+  if (!min) return vide;
+  return String(Math.round((min / 60) * 100) / 100).replace('.', ',');
+}
+// En saisie décimale, un nombre seul est un nombre d'heures (« 2 » = 2 h) ; « h:mm » reste accepté
+export function parseDec(s: string): number {
+  s = (s || '').trim().replace('h', ':').replace(',', '.');
+  if (!s) return 0;
+  if (s.includes(':')) return parseHm(s);
+  return Math.round((parseFloat(s) || 0) * 60);
 }
 export function parseHm(s: string): number {
   s = (s || '').trim().replace('h', ':').replace(',', '.');

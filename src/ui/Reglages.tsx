@@ -8,6 +8,7 @@ import { etat, onSync, connexion, deconnexion, synchroniser, enregistrerConfig, 
 
 const SECTIONS: [string, string][] = [
   ['identite', 'Identité et licence'],
+  ['saisie', 'Préférences de saisie'],
   ['marine', 'Profil Marine (EQA / EPA)'],
   ['types', "Types d'aéronefs"],
   ['aeronefs', 'Aéronefs'],
@@ -31,6 +32,7 @@ export function Reglages({ section }: { section?: string }) {
     <div class="page">
       <div class="titlebar"><h1><a href="#/reglages" class="back">‹</a> {titre}</h1></div>
       {section === 'identite' && <Identite />}
+      {section === 'saisie' && <Saisie />}
       {section === 'marine' && <Marine />}
       {section === 'types' && <Types />}
       {section === 'aeronefs' && <Aeronefs />}
@@ -56,6 +58,16 @@ function Identite() {
         {t('prenom', 'Prénom')}{t('nom', 'Nom')}{t('naissance', 'Date de naissance', 'date')}{t('licence', 'Licence (type et numéro)')}{t('autorite', 'Autorité de délivrance')}
       </div>
       <Field label="Adresse (exigée par l'AMC)" wide><textarea rows={2} value={r.adresse} onChange={(e) => set({ adresse: (e.target as HTMLTextAreaElement).value })} /></Field>
+    </Card>
+  );
+}
+
+function Saisie() {
+  const [r, set] = useReglages();
+  return (
+    <Card>
+      <Toggle value={r.saisieDecimale !== false} onChange={(b) => set({ saisieDecimale: b })} label="Temps saisis en heures décimales" />
+      <p class="hint">Activé : tape « 1,5 » pour 1 h 30, ou « 2 » pour 2 h. Le format « 1:30 » reste accepté. Désactivé : saisie en heures et minutes (« 1:30 »). Les temps restent enregistrés à la minute près.</p>
     </Card>
   );
 }
