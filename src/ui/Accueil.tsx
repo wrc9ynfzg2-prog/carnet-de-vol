@@ -43,6 +43,7 @@ export function Accueil() {
   return (
     <div class="page">
       <h1>Carnet de vol</h1>
+      <GrandTotal cats={cats} />
       <TableauDeBord marine={marineToutes} />
       <div class="tiles">
         {cats.map(({ c, t, mil, civ }) => (
@@ -129,5 +130,22 @@ function TableauDeBord({ marine }: { marine: Alerte[] }) {
       </table>
       <p class="hint">Périodes glissantes jusqu'à aujourd'hui. Avion = tous régimes ; militaire = vols notés militaires.</p>
     </Card>
+  );
+}
+
+// Total général bien visible, puis avion / ULM / planeur (TMG compté avec le planeur)
+function GrandTotal({ cats }: { cats: { c: Categorie; t: { total: number } }[] }) {
+  const tot = (c: Categorie[]) => cats.filter((x) => c.includes(x.c)).reduce((a, x) => a + x.t.total, 0);
+  const general = tot(['avion', 'ulm', 'planeur', 'tmg']);
+  return (
+    <section class="card grand-total">
+      <div class="gt-l">Total des heures de vol</div>
+      <div class="gt-v">{hm(general, '0:00')}</div>
+      <div class="gt-sous">
+        <div><span>Avion</span><b>{hm(tot(['avion']), '0:00')}</b></div>
+        <div><span>ULM</span><b>{hm(tot(['ulm']), '0:00')}</b></div>
+        <div><span>Planeur</span><b>{hm(tot(['planeur', 'tmg']), '0:00')}</b></div>
+      </div>
+    </section>
   );
 }

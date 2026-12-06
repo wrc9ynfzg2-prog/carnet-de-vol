@@ -265,3 +265,10 @@ select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; 
 .tdb th:first-child, .tdb td:first-child { text-align: left; }
 .tdb td { padding: 6px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; text-align: right; }
 .tdb tr.tot td { font-weight: 700; }
+
+.grand-total { text-align: center; padding: 18px 14px 14px; }
+.grand-total .gt-l { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.grand-total .gt-v { font-size: 48px; font-weight: 800; color: var(--accent); line-height: 1.1; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+.grand-total .gt-sous { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.grand-total .gt-sous span { display: block; font-size: 12px; color: var(--muted); }
+.grand-total .gt-sous b { font-size: 18px; font-variant-numeric: tabular-nums; }
