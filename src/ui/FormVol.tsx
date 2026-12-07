@@ -66,9 +66,14 @@ export function FormVol({ id }: { id: string }) {
       }
       if (('total' in p || 'depTime' in p || 'arrTime' in p) && fnMode !== 'split') n.fn = { ...emptyFn(), [fnMode]: n.total };
       // Nuit proposée automatiquement (crépuscule civil)
-      if (autoNuit && ['date', 'dep', 'arr', 'depTime', 'arrTime', 'etapes'].some((k) => k in p)) {
+      // Recalcul seulement si un terrain, une date ou une heure change (pas quand on modifie un compteur d'escale,
+      // sinon un compteur remis à 0 serait aussitôt re-rempli)
+      const sig = (e: Escale) => [e.code, e.date, e.arrTime, e.depTime].join('|');
+      const changees = (n.etapes || []).map((e, i) => !old.etapes?.[i] || sig(old.etapes[i]) !== sig(e));
+      const itinChange = 'etapes' in p && (changees.some(Boolean) || (old.etapes || []).length !== (n.etapes || []).length);
+      if (autoNuit && (['date', 'dep', 'arr', 'depTime', 'arrTime'].some((k) => k in p) || itinChange)) {
         const c = calcNuitItin(n.date, n.dep, n.depTime, n.arr, n.arrTime, n.etapes);
-        if (c) n = appliquerNuit(n, c);
+        if (c) n = appliquerNuit(n, c, changees);
       }
       return n;
     });
@@ -118,9 +123,9 @@ export function FormVol({ id }: { id: string }) {
   (v.etapes || []).forEach((e, i) => { if (!e.code) erreurs.push(`Escale ${i + 1} : terrain manquant (elle ne sera pas enregistrée).`); });
 
   async function enregistrer(suite = false) {
-    // Une escale = au moins 1 atterrissage et 1 décollage (jour par défaut si rien n'est saisi)
+    // Escale sans aucun compteur saisi : 1 atterrissage et 1 décollage de jour par défaut (un 0 choisi à la main est respecté)
     const etapes = (v.etapes || []).map((e) => ({ ...e, code: e.code.toUpperCase().trim() })).filter((e) => e.code)
-      .map((e) => ({ ...e, ...(e.attJour || e.attNuit ? {} : { attJour: 1 }), ...(e.decJour || e.decNuit ? {} : { decJour: 1 }) }));
+      .map((e) => (e.attJour || e.attNuit || e.decJour || e.decNuit || e.tag || e.tagNuit ? e : { ...e, attJour: 1, decJour: 1 }));
     const out: Vol = avecEscales({ ...v, etapes, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim() });
     if (out.immat && out.typeCode && !get('aeronefs', out.immat)) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
     await saveWithJournal('vols', out);
@@ -356,12 +361,12 @@ const TYPES_APP = ['ILS', 'LOC', 'VOR', 'VOR/DME', 'NDB', 'TACAN', 'RNP LNAV', '
 
 // Applique le calcul de nuit sans toucher aux décollages/atterrissages déjà saisis (un vol peut commencer
 // de jour et finir de nuit) : propose seulement le premier décollage et le dernier atterrissage s'il n'y a rien.
-function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean; escales?: { attNuit: boolean; decNuit: boolean }[] }): Vol {
+function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean; escales?: { attNuit: boolean; decNuit: boolean }[] }, escalesAFaire?: boolean[]): Vol {
   const n = { ...v, nuit: Math.min(c.nuit, v.total || c.nuit) };
   if (c.escales?.length && v.etapes) {
     n.etapes = v.etapes.map((e, i) => {
       const x = c.escales![i];
-      if (!x) return e;
+      if (!x || (escalesAFaire && !escalesAFaire[i])) return e;
       const r = { ...e };
       if (!e.attJour && !e.attNuit) Object.assign(r, x.attNuit ? { attNuit: 1 } : { attJour: 1 });
       if (!e.decJour && !e.decNuit) Object.assign(r, x.decNuit ? { decNuit: 1 } : { decJour: 1 });
@@ -393,7 +398,7 @@ function EscaleChamps({ e, set, regime }: { e: Escale; set: (e: Escale) => void;
         <Field label="Décollages nuit"><NumInput value={e.decNuit} onChange={(n) => m({ decNuit: n })} /></Field>
       </div>
       <Approches v={{ approches: e.approches, regime }} set={(a) => m({ approches: a })} />
-      <p class="hint">Atterrissage et redécollage proposés jour ou nuit selon les heures ; 1 de chaque est compté si tu ne remplis rien.</p>
+      <p class="hint">Atterrissage et redécollage proposés jour ou nuit selon les heures ; 1 de chaque est compté si tous les compteurs restent à 0.</p>
     </>
   );
 }
