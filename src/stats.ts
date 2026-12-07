@@ -53,7 +53,7 @@ export function filtrer(vols: Vol[], f: Filtre): Vol[] {
     if (f.regle === 'VFR' && v.ifr) return false;
     if (f.jourNuit === 'nuit' && !v.nuit) return false;
     if (f.jourNuit === 'jour' && v.nuit) return false;
-    if (t && ![v.dep, v.arr, v.immat, v.typeCode, v.cdb, v.affectation, v.remarques, v.date].some((x) => (x || '').toUpperCase().includes(t))) return false;
+    if (t && ![v.dep, v.arr, ...(v.escales || []), v.immat, v.typeCode, v.cdb, v.affectation, v.remarques, v.date].some((x) => (x || '').toUpperCase().includes(t))) return false;
     return true;
   });
 }

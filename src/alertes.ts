@@ -1,5 +1,5 @@
 // Alertes : échéances de qualifications, expérience récente, prorogation SEP, variantes, EQA/EPA Marine.
-import { Vol, Seance, Qualif, Realisation, Reglages, addMonths, addDays, endOfMonth, today, daysBetween, hm, picEasa, dateFr } from './model';
+import { Vol, Seance, Qualif, Realisation, Reglages, addMonths, addDays, endOfMonth, today, daysBetween, hm, picEasa, dateFr, itineraire } from './model';
 import { list, reglages, volsTries } from './store';
 import { typeDe } from './stats';
 
@@ -85,7 +85,7 @@ export function realisationsDe(actionId: string): string[] {
 const etranger = (code: string) => !!code && !/^LF/i.test(code.trim());
 export function autoDates(actionId: string): string[] {
   const vols = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire');
-  if (actionId === 'epa-ifretr') return vols.filter((v) => v.ifr > 0 && (etranger(v.dep) || etranger(v.arr))).map((v) => v.date);
+  if (actionId === 'epa-ifretr') return vols.filter((v) => v.ifr > 0 && itineraire(v).some(etranger)).map((v) => v.date);
   if (actionId === 'eqa-att') {
     // 3 atterrissages (TAG compris) dans le mois calendaire : acquis le jour du 3e
     const out: string[] = [];

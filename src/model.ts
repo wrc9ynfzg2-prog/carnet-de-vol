@@ -75,6 +75,7 @@ export interface Vol extends Base {
   remorques: number; // planeurs remorqués par moi
   lancement: string; // planeur : treuil, remorqué, autonome
   nbLancements: number;
+  escales?: string[]; // terrains intermédiaires, moteurs tournants (codes OACI)
   nature: string;
   remarques: string;
   actions: string[]; // ids EQA/EPA réalisés pendant ce vol
@@ -234,6 +235,14 @@ export function defaultReglages(): Reglages {
     heureLocale: false,
     saisieDecimale: true,
   };
+}
+
+// Itinéraire complet : départ, escales, arrivée
+export function itineraire(v: { dep: string; arr: string; escales?: string[] }): string[] {
+  return [v.dep, ...(v.escales || []), v.arr].filter(Boolean);
+}
+export function routeTexte(v: { dep: string; arr: string; escales?: string[] }, sep = ' → '): string {
+  return [v.dep || '?', ...(v.escales || []), v.arr || '?'].join(sep);
 }
 
 // ---- Durées ----

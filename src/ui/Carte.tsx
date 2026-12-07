@@ -6,7 +6,7 @@ import { Card, Chips } from './kit';
 import { volsTries } from '../store';
 import { categoriesPresentes, regimesPresents, filtrer, filtreVide, Filtre } from '../stats';
 import { findAd, loadAerodromes, Ad } from '../aero';
-import { REGIMES, dateFr, Regime } from '../model';
+import { REGIMES, dateFr, Regime, itineraire } from '../model';
 
 const COUL: Record<Regime, string> = { civil: '#1f6feb', national: '#2da44e', militaire: '#bf3989' };
 const etat = { f: filtreVide(), vue: 'mes' };
@@ -44,10 +44,9 @@ export function Carte() {
     const routes = new Map<string, { a: Ad; b: Ad; n: number; reg: Regime }>();
     const inconnus = new Set<string>();
     for (const v of vols) {
-      const a = findAd(v.dep), b = findAd(v.arr);
-      if (v.dep && !a) inconnus.add(v.dep);
-      if (v.arr && !b) inconnus.add(v.arr);
-      for (const x of [a, b]) {
+      const it = itineraire(v);
+      const pts = it.map((c) => { const x = findAd(c); if (!x) inconnus.add(c); return x; });
+      for (const x of pts) {
         if (!x) continue;
         const e = ads.get(x.code) || { ad: x, mvt: 0, prem: v.date, der: v.date, reg: new Set<Regime>() };
         e.mvt++;
@@ -56,7 +55,9 @@ export function Carte() {
         e.reg.add(v.regime);
         ads.set(x.code, e);
       }
-      if (a && b && a.code !== b.code) {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        if (!a || !b || a.code === b.code) continue;
         const k = [a.code, b.code].sort().join('-');
         const r = routes.get(k) || { a, b, n: 0, reg: v.regime };
         r.n++;

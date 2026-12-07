@@ -1,7 +1,7 @@
 // Exports PDF : carnet au modèle AMC1 FCL.050 (12 colonnes) et relevé d'expérience (candidature, prorogation).
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
-import { Vol, Seance, Categorie, CATEGORIES, REGIMES, hm, dateFr, picEasa, today, Qualif, addDays, addMonths } from './model';
+import { Vol, Seance, Categorie, CATEGORIES, REGIMES, hm, dateFr, picEasa, today, Qualif, addDays, addMonths, routeTexte, itineraire } from './model';
 import { volsTries, seancesTriees, reglages, list } from './store';
 import { civilAussi, estCivil, typeDe, totaux, grouper, reportsActifs, totauxVides, ajouterReport, Totaux, ajouter } from './stats';
 import { alertesQualifs } from './alertes';
@@ -50,6 +50,7 @@ function remarques(v: Vol): string {
   if (v.rdg) r.push(`RDG ${v.rdg}`);
   if (v.remorques) r.push(v.remorques + ' remorqué(s)');
   if (v.nbLancements) r.push(v.nbLancements + ' lanc. ' + (v.lancement || ''));
+  if (v.escales?.length) r.unshift('Escales ' + v.escales.join(' '));
   if (v.remarques) r.push(v.remarques);
   return r.join(' · ');
 }
@@ -149,7 +150,7 @@ export function pdfCarnet(o: OptionsCarnet): Blob {
   if (o.journal) {
     const lignes: any[] = [];
     for (const v of tous.filter(garder))
-      for (const j of v.journal || []) if (j.action !== 'import') lignes.push([j.at.slice(0, 16).replace('T', ' '), `${dateFr(v.date)} ${v.dep}-${v.arr} ${v.immat}`, j.action, j.champ || '', j.avant || '', j.apres || '']);
+      for (const j of v.journal || []) if (j.action !== 'import') lignes.push([j.at.slice(0, 16).replace('T', ' '), `${dateFr(v.date)} ${routeTexte(v, '-')} ${v.immat}`, j.action, j.champ || '', j.avant || '', j.apres || '']);
     for (const s of seancesTriees()) for (const j of s.journal || []) if (j.action !== 'import') lignes.push([j.at.slice(0, 16).replace('T', ' '), `FSTD ${dateFr(s.date)} ${s.fstd}`, j.action, j.champ || '', j.avant || '', j.apres || '']);
     if (page > 0) doc.addPage();
     page++;
@@ -272,7 +273,7 @@ export function csvVols(vols: Vol[]): string {
     ...vols.map((v) => {
       const ty = typeDe(v);
       const mp = ty?.equipage === 'MP', me = ty?.moteurs === 'ME';
-      return [v.date, v.dep, v.depTime, v.arr, v.arrTime, v.demiJournee, v.typeCode, v.immat, CATEGORIES[v.categorie], REGIMES[v.regime], v.affectation, v.cdb, hm(v.total), !mp && !me ? hm(v.total) : '', !mp && me ? hm(v.total) : '', mp ? hm(v.total) : '', hm(v.fn.pic), hm(v.fn.spic), hm(v.fn.picus), hm(v.fn.copi), hm(v.fn.dual), hm(v.fn.instr), hm(v.nuit), hm(v.ifr), hm(v.imcReel), hm(v.imcSimule), v.decJour, v.decNuit, v.attJour, v.attNuit, v.tag || '', v.tagNuit || '', v.rdg || '', v.approches.map((a) => a.nb + ' ' + a.type).join(', '), v.remorques || '', v.nbLancements || '', v.remarques];
+      return [v.date, v.dep, v.depTime, v.arr, v.arrTime, v.demiJournee, v.typeCode, v.immat, CATEGORIES[v.categorie], REGIMES[v.regime], v.affectation, v.cdb, hm(v.total), !mp && !me ? hm(v.total) : '', !mp && me ? hm(v.total) : '', mp ? hm(v.total) : '', hm(v.fn.pic), hm(v.fn.spic), hm(v.fn.picus), hm(v.fn.copi), hm(v.fn.dual), hm(v.fn.instr), hm(v.nuit), hm(v.ifr), hm(v.imcReel), hm(v.imcSimule), v.decJour, v.decNuit, v.attJour, v.attNuit, v.tag || '', v.tagNuit || '', v.rdg || '', v.approches.map((a) => a.nb + ' ' + a.type).join(', '), v.remorques || '', v.nbLancements || '', [v.escales?.length ? 'Escales ' + v.escales.join(' ') : '', v.remarques].filter(Boolean).join(' · ')];
     }),
   ]);
 }
@@ -281,7 +282,7 @@ export function csvFaa(vols: Vol[]): string {
   const d = (m: number) => (m ? (m / 60).toFixed(1) : '');
   return csv([
     ['Date', 'Aircraft Type', 'Aircraft Ident', 'From', 'To', 'Total Time', 'PIC', 'SIC', 'Dual Received', 'CFI', 'Cross Country', 'Night', 'Actual Instrument', 'Simulated Instrument', 'Safety Pilot', 'Approaches', 'Day Landings', 'Night Landings', 'Remarks'],
-    ...vols.filter((v) => v.categorie !== 'ulm').map((v) => [v.date, v.typeCode, v.immat, v.dep, v.arr, d(v.total), d(picEasa(v)), d(v.fn.copi), d(v.fn.dual), d(v.fn.instr), v.dep && v.arr && v.dep !== v.arr ? d(v.total) : '', d(v.nuit), d(v.imcReel), d(v.imcSimule), v.pilSecurite, v.approches.reduce((a, b) => a + b.nb, 0) || '', v.attJour, v.attNuit, [v.regime === 'militaire' ? 'Military' : '', v.imcReel || v.imcSimule ? '' : v.ifr ? `IFR ${d(v.ifr)} h (actual/simulated not recorded)` : ''].filter(Boolean).join(' ')]),
+    ...vols.filter((v) => v.categorie !== 'ulm').map((v) => [v.date, v.typeCode, v.immat, v.dep, v.arr, d(v.total), d(picEasa(v)), d(v.fn.copi), d(v.fn.dual), d(v.fn.instr), new Set(itineraire(v)).size > 1 ? d(v.total) : '', d(v.nuit), d(v.imcReel), d(v.imcSimule), v.pilSecurite, v.approches.reduce((a, b) => a + b.nb, 0) || '', v.attJour, v.attNuit, [v.regime === 'militaire' ? 'Military' : '', v.imcReel || v.imcSimule ? '' : v.ifr ? `IFR ${d(v.ifr)} h (actual/simulated not recorded)` : ''].filter(Boolean).join(' ')]),
   ]);
 }
 

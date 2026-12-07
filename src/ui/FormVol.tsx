@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go } from './kit';
 import { get, list, put, remove, saveWithJournal, reglages } from '../store';
-import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr } from '../model';
+import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr, itineraire } from '../model';
 import { calcNuit, nuitAero, searchAd, findAd, Ad } from '../aero';
 import { actionsSuivies, ActionPeriodique, classeApproche } from '../alertes';
 
@@ -98,7 +98,7 @@ export function FormVol({ id }: { id: string }) {
   if (v.ifr > v.total) erreurs.push('Le temps IFR dépasse le temps total.');
 
   async function enregistrer(suite = false) {
-    const out: Vol = { ...v, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim() };
+    const out: Vol = { ...v, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), escales: (v.escales || []).filter(Boolean), immat: v.immat.toUpperCase().trim() };
     if (out.immat && out.typeCode && !get('aeronefs', out.immat)) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
     await saveWithJournal('vols', out);
     if (suite) {
@@ -132,6 +132,7 @@ export function FormVol({ id }: { id: string }) {
           <Field label="Date (UTC)"><input type="date" value={v.date} onInput={(e) => maj({ date: (e.target as HTMLInputElement).value })} /></Field>
           <TerrainField label="Départ" value={v.dep} onChange={(s) => maj({ dep: s })} />
           <Field label="Heure départ (cale, UTC)"><TimeInput value={v.depTime} onChange={(s) => maj({ depTime: s })} /></Field>
+          <Field label="Escales" hint="moteurs tournants, codes OACI dans l'ordre"><EscalesInput value={v.escales || []} onChange={(e) => maj({ escales: e })} /></Field>
           <TerrainField label="Arrivée" value={v.arr} onChange={(s) => maj({ arr: s })} />
           <Field label="Heure arrivée (cale, UTC)"><TimeInput value={v.arrTime} onChange={(s) => maj({ arrTime: s })} /></Field>
           <Field label="Temps total" hint={v.depTime && v.arrTime ? 'calculé depuis les heures' : undefined}><HmInput value={v.total} onChange={(m) => maj({ total: m })} /></Field>
@@ -287,9 +288,19 @@ function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boo
   return n;
 }
 
+function EscalesInput(p: { value: string[]; onChange: (e: string[]) => void }) {
+  const [txt, setTxt] = useState(p.value.join(' '));
+  useEffect(() => setTxt(p.value.join(' ')), [p.value.join(' ')]);
+  return (
+    <input value={txt} placeholder="aucune" autoCapitalize="characters"
+      onInput={(e) => setTxt((e.target as HTMLInputElement).value)}
+      onBlur={() => { const e = txt.toUpperCase().split(/[\s,;\-–>→/]+/).filter(Boolean); setTxt(e.join(' ')); p.onChange(e); }} />
+  );
+}
+
 // Heures de nuit aéronautique aux terrains et moment (jour/nuit) du décollage et de l'atterrissage
 function NuitAeroInfo({ v }: { v: Vol }) {
-  const terr = [...new Set([v.dep, v.arr].filter(Boolean))];
+  const terr = [...new Set(itineraire(v))];
   const lignes = terr.map((c) => [c, nuitAero(v.date, c)] as const).filter(([, n]) => n);
   if (!v.date || !lignes.length) return null;
   const c = calcNuit(v.date, v.dep, v.depTime, v.arr, v.arrTime);
