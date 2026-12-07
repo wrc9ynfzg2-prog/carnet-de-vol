@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go } from './kit';
+import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go, useMedia } from './kit';
 import { get, list, put, remove, saveWithJournal, reglages } from '../store';
-import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr, itineraire } from '../model';
-import { calcNuit, nuitAero, searchAd, findAd, Ad } from '../aero';
+import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr, itineraire, Escale, escaleVide, sansEscales, avecEscales, Approche } from '../model';
+import { calcNuit, calcNuitItin, nuitAero, searchAd, findAd, Ad } from '../aero';
 import { actionsSuivies, ActionPeriodique, classeApproche } from '../alertes';
 
 // EQA/EPA calculés automatiquement à partir des infos du vol : pas de case à cocher
@@ -19,7 +19,12 @@ let modele: Partial<Vol> | null = null;
 export function FormVol({ id }: { id: string }) {
   const existant = id && id !== 'nouveau' ? get<Vol>('vols', id) : undefined;
   const [v, setV] = useState<Vol>(() => {
-    if (existant) return structuredClone(existant);
+    if (existant) {
+      // Le formulaire montre les compteurs du départ et de l'arrivée finale ; ceux des escales sont à part
+      const c = structuredClone(existant);
+      if (!c.etapes && c.escales?.length) c.etapes = c.escales.map((x) => escaleVide(c.date, x));
+      return sansEscales(c);
+    }
     const n = newVol();
     if (modele) Object.assign(n, modele);
     modele = null;
@@ -36,6 +41,9 @@ export function FormVol({ id }: { id: string }) {
   const [plus, setPlus] = useState(false);
   const [nouveauType, setNouveauType] = useState(false);
   const [msg, setMsg] = useState('');
+  const large = useMedia('(min-width: 700px)');
+  // iPhone : l'escale se remplit sur une page à part (brouillon validé par « Enregistrer l'escale »)
+  const [page, setPage] = useState<{ i: number; e: Escale; neuve: boolean } | null>(null);
   const [, setAd] = useState(0);
   useEffect(() => {
     const f = () => setAd((x) => x + 1);
@@ -58,8 +66,8 @@ export function FormVol({ id }: { id: string }) {
       }
       if (('total' in p || 'depTime' in p || 'arrTime' in p) && fnMode !== 'split') n.fn = { ...emptyFn(), [fnMode]: n.total };
       // Nuit proposée automatiquement (crépuscule civil)
-      if (autoNuit && ['date', 'dep', 'arr', 'depTime', 'arrTime'].some((k) => k in p)) {
-        const c = calcNuit(n.date, n.dep, n.depTime, n.arr, n.arrTime);
+      if (autoNuit && ['date', 'dep', 'arr', 'depTime', 'arrTime', 'etapes'].some((k) => k in p)) {
+        const c = calcNuitItin(n.date, n.dep, n.depTime, n.arr, n.arrTime, n.etapes);
         if (c) n = appliquerNuit(n, c);
       }
       return n;
@@ -82,8 +90,19 @@ export function FormVol({ id }: { id: string }) {
       setV((o) => ({ ...o, fn: { ...emptyFn(), [m]: o.total }, cdb: m === 'pic' || m === 'instr' ? 'SELF' : o.cdb === 'SELF' ? '' : o.cdb }));
     }
   }
+  function majEscale(i: number, e: Escale) {
+    maj({ etapes: (v.etapes || []).map((x, j) => (j === i ? e : x)) });
+  }
+  function ajouterEscale() {
+    const e = escaleVide(v.date);
+    if (large) maj({ etapes: [...(v.etapes || []), e] });
+    else setPage({ i: (v.etapes || []).length, e, neuve: true });
+  }
+  function supprimerEscale(i: number) {
+    maj({ etapes: (v.etapes || []).filter((_, j) => j !== i) });
+  }
   function proposerNuit() {
-    const c = calcNuit(v.date, v.dep, v.depTime, v.arr, v.arrTime);
+    const c = calcNuitItin(v.date, v.dep, v.depTime, v.arr, v.arrTime, v.etapes);
     if (!c) return setMsg('Calcul impossible : il faut la date, les deux terrains connus et les heures cale.');
     setAutoNuit(true);
     setV(appliquerNuit(v, c));
@@ -96,9 +115,13 @@ export function FormVol({ id }: { id: string }) {
   if (somme !== v.total) erreurs.push(`Les fonctions (${hm(somme, '0:00')}) ne font pas le temps total (${hm(v.total, '0:00')}).`);
   if (v.nuit > v.total) erreurs.push('Le temps de nuit dépasse le temps total.');
   if (v.ifr > v.total) erreurs.push('Le temps IFR dépasse le temps total.');
+  (v.etapes || []).forEach((e, i) => { if (!e.code) erreurs.push(`Escale ${i + 1} : terrain manquant (elle ne sera pas enregistrée).`); });
 
   async function enregistrer(suite = false) {
-    const out: Vol = { ...v, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), escales: (v.escales || []).filter(Boolean), immat: v.immat.toUpperCase().trim() };
+    // Une escale = au moins 1 atterrissage et 1 décollage (jour par défaut si rien n'est saisi)
+    const etapes = (v.etapes || []).map((e) => ({ ...e, code: e.code.toUpperCase().trim() })).filter((e) => e.code)
+      .map((e) => ({ ...e, ...(e.attJour || e.attNuit ? {} : { attJour: 1 }), ...(e.decJour || e.decNuit ? {} : { decJour: 1 }) }));
+    const out: Vol = avecEscales({ ...v, etapes, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim() });
     if (out.immat && out.typeCode && !get('aeronefs', out.immat)) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
     await saveWithJournal('vols', out);
     if (suite) {
@@ -117,6 +140,35 @@ export function FormVol({ id }: { id: string }) {
     go('/vol/nouveau?' + Date.now());
   }
 
+  if (page && !large) {
+    const e = page.e;
+    const fermer = () => setPage(null);
+    return (
+      <div class="page form">
+        <div class="titlebar">
+          <h1><a class="back" onClick={fermer}>‹</a> Escale {page.i + 1}</h1>
+        </div>
+        <Card title={`${v.dep || 'Départ'} → … → ${v.arr || 'Arrivée'}`}>
+          <EscaleChamps e={e} regime={v.regime} set={(x) => setPage({ ...page, e: x })} />
+        </Card>
+        <div class="bottomactions">
+          <button class="btn primary" onClick={() => {
+            const l = [...(v.etapes || [])];
+            if (page.neuve) l.push(e); else l[page.i] = e;
+            maj({ etapes: l }); fermer();
+          }}>Enregistrer l'escale</button>
+          <button class="btn" onClick={() => {
+            const vide = escaleVide(v.date);
+            const l = [...(v.etapes || [])];
+            if (page.neuve) l.push(vide); else l[page.i] = vide;
+            maj({ etapes: l }); fermer();
+          }}>Vider l'escale</button>
+          <button class="btn danger" onClick={() => { if (!page.neuve) supprimerEscale(page.i); fermer(); }}>Supprimer l'escale</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div class="page form">
       <div class="titlebar">
@@ -132,13 +184,35 @@ export function FormVol({ id }: { id: string }) {
           <Field label="Date (UTC)"><input type="date" value={v.date} onInput={(e) => maj({ date: (e.target as HTMLInputElement).value })} /></Field>
           <TerrainField label="Départ" value={v.dep} onChange={(s) => maj({ dep: s })} />
           <Field label="Heure départ (cale, UTC)"><TimeInput value={v.depTime} onChange={(s) => maj({ depTime: s })} /></Field>
-          <Field label="Escales" hint="moteurs tournants, codes OACI dans l'ordre"><EscalesInput value={v.escales || []} onChange={(e) => maj({ escales: e })} /></Field>
           <TerrainField label="Arrivée" value={v.arr} onChange={(s) => maj({ arr: s })} />
           <Field label="Heure arrivée (cale, UTC)"><TimeInput value={v.arrTime} onChange={(s) => maj({ arrTime: s })} /></Field>
           <Field label="Temps total" hint={v.depTime && v.arrTime ? 'calculé depuis les heures' : undefined}><HmInput value={v.total} onChange={(m) => maj({ total: m })} /></Field>
           {v.demiJournee && <Field label="Demi-journée (reprise)"><input value={v.demiJournee} onInput={(e) => maj({ demiJournee: (e.target as HTMLInputElement).value })} /></Field>}
         </div>
+        {!large && (v.etapes || []).length > 0 && (
+          <ul class="escales-liste">
+            {(v.etapes || []).map((e, i) => (
+              <li onClick={() => setPage({ i, e: structuredClone(e), neuve: false })}>
+                <b>Escale {i + 1} · {e.code || '?'}</b>
+                <span class="muted">{e.arrTime || '--:--'} → {e.depTime || '--:--'} · {(e.attJour + e.attNuit) || 1} LDG{e.tag + e.tagNuit ? ` · ${e.tag + e.tagNuit} TAG` : ''}{e.approches.length ? ` · ${e.approches.reduce((s, a) => s + a.nb, 0)} app.` : ''}</span>
+                <span class="chev">›</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" class="btn" onClick={ajouterEscale}>+ Escale (moteurs tournants)</button>
       </Card>
+
+      {large && (v.etapes || []).map((e, i) => (
+        <Card title={`Escale ${i + 1}${e.code ? ' · ' + e.code : ''}`}>
+          <EscaleChamps e={e} regime={v.regime} set={(x) => majEscale(i, x)} />
+          <div class="row escale-actions">
+            <button type="button" class="btn small" onClick={() => majEscale(i, escaleVide(v.date))}>Vider l'escale</button>
+            <button type="button" class="btn danger small" onClick={() => supprimerEscale(i)}>Supprimer l'escale</button>
+            {i === (v.etapes || []).length - 1 && <button type="button" class="btn small" onClick={ajouterEscale}>+ Escale suivante</button>}
+          </div>
+        </Card>
+      ))}
 
       <Card title="Aéronef">
         <div class="grid">
@@ -194,6 +268,7 @@ export function FormVol({ id }: { id: string }) {
       </Card>
 
       <Card title="Décollages, atterrissages et approches">
+        {(v.etapes || []).length > 0 && <p class="hint">Au départ de {v.dep || '?'} et à l'arrivée à {v.arr || '?'} seulement : les escales ont leurs propres compteurs, ajoutés automatiquement au vol.</p>}
         <div class="grid">
           <Field label="Décollages jour"><NumInput value={v.decJour} onChange={(n) => maj({ decJour: n })} /></Field>
           <Field label="Décollages nuit"><NumInput value={v.decNuit} onChange={(n) => maj({ decNuit: n })} /></Field>
@@ -281,20 +356,45 @@ const TYPES_APP = ['ILS', 'LOC', 'VOR', 'VOR/DME', 'NDB', 'TACAN', 'RNP LNAV', '
 
 // Applique le calcul de nuit sans toucher aux décollages/atterrissages déjà saisis (un vol peut commencer
 // de jour et finir de nuit) : propose seulement le premier décollage et le dernier atterrissage s'il n'y a rien.
-function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean }): Vol {
+function appliquerNuit(v: Vol, c: { nuit: number; decNuit: boolean; attNuit: boolean; escales?: { attNuit: boolean; decNuit: boolean }[] }): Vol {
   const n = { ...v, nuit: Math.min(c.nuit, v.total || c.nuit) };
+  if (c.escales?.length && v.etapes) {
+    n.etapes = v.etapes.map((e, i) => {
+      const x = c.escales![i];
+      if (!x) return e;
+      const r = { ...e };
+      if (!e.attJour && !e.attNuit) Object.assign(r, x.attNuit ? { attNuit: 1 } : { attJour: 1 });
+      if (!e.decJour && !e.decNuit) Object.assign(r, x.decNuit ? { decNuit: 1 } : { decJour: 1 });
+      return r;
+    });
+  }
   if (!v.decJour && !v.decNuit) Object.assign(n, c.decNuit ? { decNuit: 1 } : { decJour: 1 });
   if (!v.attJour && !v.attNuit) Object.assign(n, c.attNuit ? { attNuit: 1 } : { attJour: 1 });
   return n;
 }
 
-function EscalesInput(p: { value: string[]; onChange: (e: string[]) => void }) {
-  const [txt, setTxt] = useState(p.value.join(' '));
-  useEffect(() => setTxt(p.value.join(' ')), [p.value.join(' ')]);
+function EscaleChamps({ e, set, regime }: { e: Escale; set: (e: Escale) => void; regime: Vol['regime'] }) {
+  const m = (p: Partial<Escale>) => set({ ...e, ...p });
   return (
-    <input value={txt} placeholder="aucune" autoCapitalize="characters"
-      onInput={(e) => setTxt((e.target as HTMLInputElement).value)}
-      onBlur={() => { const e = txt.toUpperCase().split(/[\s,;\-–>→/]+/).filter(Boolean); setTxt(e.join(' ')); p.onChange(e); }} />
+    <>
+      <div class="grid">
+        <TerrainField label="Terrain (OACI)" value={e.code} onChange={(s) => m({ code: s.toUpperCase() })} />
+        <Field label="Date (UTC)"><input type="date" value={e.date} onInput={(x) => m({ date: (x.target as HTMLInputElement).value })} /></Field>
+        <Field label="Heure d'arrivée (UTC)"><TimeInput value={e.arrTime} onChange={(s) => m({ arrTime: s })} /></Field>
+        <Field label="Heure de départ (UTC)"><TimeInput value={e.depTime} onChange={(s) => m({ depTime: s })} /></Field>
+      </div>
+      <div class="grid">
+        <Field label="LDG jour (atterrissages)"><NumInput value={e.attJour} onChange={(n) => m({ attJour: n })} /></Field>
+        <Field label="LDG nuit (atterrissages)"><NumInput value={e.attNuit} onChange={(n) => m({ attNuit: n })} /></Field>
+        <Field label="TAG jour (touchers)"><NumInput value={e.tag} onChange={(n) => m({ tag: n })} /></Field>
+        <Field label="TAG nuit (touchers)"><NumInput value={e.tagNuit} onChange={(n) => m({ tagNuit: n })} /></Field>
+        <Field label="Remises de gaz"><NumInput value={e.rdg} onChange={(n) => m({ rdg: n })} /></Field>
+        <Field label="Décollages jour"><NumInput value={e.decJour} onChange={(n) => m({ decJour: n })} /></Field>
+        <Field label="Décollages nuit"><NumInput value={e.decNuit} onChange={(n) => m({ decNuit: n })} /></Field>
+      </div>
+      <Approches v={{ approches: e.approches, regime }} set={(a) => m({ approches: a })} />
+      <p class="hint">Atterrissage et redécollage proposés jour ou nuit selon les heures ; 1 de chaque est compté si tu ne remplis rien.</p>
+    </>
   );
 }
 
@@ -312,7 +412,7 @@ function NuitAeroInfo({ v }: { v: Vol }) {
   );
 }
 
-function Approches({ v, set }: { v: Vol; set: (a: Vol['approches']) => void }) {
+function Approches({ v, set }: { v: { approches: Approche[]; regime: Vol['regime'] }; set: (a: Approche[]) => void }) {
   const [oui, setOui] = useState(v.approches.length > 0);
   const maj = (i: number, p: Partial<Vol['approches'][number]>) => set(v.approches.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (

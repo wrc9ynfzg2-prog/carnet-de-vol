@@ -44,6 +44,49 @@ export interface Approche {
   nb: number;
 }
 
+// Escale moteurs tournants : arrivée puis redépart du même terrain pendant le vol
+export interface Escale {
+  code: string;
+  date: string;
+  arrTime: string;
+  depTime: string;
+  attJour: number;
+  attNuit: number;
+  tag: number;
+  tagNuit: number;
+  rdg: number;
+  decJour: number;
+  decNuit: number;
+  approches: Approche[];
+}
+export function escaleVide(date: string, code = ''): Escale {
+  return { code, date, arrTime: '', depTime: '', attJour: 0, attNuit: 0, tag: 0, tagNuit: 0, rdg: 0, decJour: 0, decNuit: 0, approches: [] };
+}
+const CPT = ['attJour', 'attNuit', 'tag', 'tagNuit', 'rdg', 'decJour', 'decNuit'] as const;
+function fusionApp(a: Approche[], b: Approche[], signe = 1): Approche[] {
+  const m = new Map<string, number>();
+  for (const x of a) m.set(x.type, (m.get(x.type) || 0) + x.nb);
+  for (const x of b) m.set(x.type, (m.get(x.type) || 0) + signe * x.nb);
+  return [...m].filter(([, n]) => n > 0).map(([type, nb]) => ({ type, nb }));
+}
+// Vol enregistré -> compteurs propres au départ / à l'arrivée finale (totaux moins les escales)
+export function sansEscales<T extends Vol>(v: T): T {
+  const e = v.etapes || [];
+  if (!e.length) return v;
+  const n: any = { ...v };
+  for (const k of CPT) n[k] = Math.max(0, ((v as any)[k] || 0) - e.reduce((s, x) => s + (x[k] || 0), 0));
+  n.approches = fusionApp(v.approches, e.flatMap((x) => x.approches), -1);
+  return n;
+}
+// Compteurs saisis au départ / à l'arrivée finale + escales -> totaux du vol enregistré
+export function avecEscales<T extends Vol>(v: T): T {
+  const e = (v.etapes || []).filter((x) => x.code);
+  const n: any = { ...v, etapes: e.length ? e : undefined, escales: e.length ? e.map((x) => x.code) : undefined };
+  for (const k of CPT) n[k] = ((v as any)[k] || 0) + e.reduce((s, x) => s + (x[k] || 0), 0);
+  n.approches = fusionApp(v.approches, e.flatMap((x) => x.approches));
+  return n;
+}
+
 export interface Vol extends Base {
   date: string; // AAAA-MM-JJ, '' si inconnue
   dep: string;
@@ -75,7 +118,8 @@ export interface Vol extends Base {
   remorques: number; // planeurs remorqués par moi
   lancement: string; // planeur : treuil, remorqué, autonome
   nbLancements: number;
-  escales?: string[]; // terrains intermédiaires, moteurs tournants (codes OACI)
+  escales?: string[]; // terrains intermédiaires, moteurs tournants (codes OACI), tenus à jour depuis etapes
+  etapes?: Escale[]; // détail des escales ; les compteurs du vol (att, dec, TAG, RDG, approches) incluent ceux des escales
   nature: string;
   remarques: string;
   actions: string[]; // ids EQA/EPA réalisés pendant ce vol
@@ -238,11 +282,11 @@ export function defaultReglages(): Reglages {
 }
 
 // Itinéraire complet : départ, escales, arrivée
-export function itineraire(v: { dep: string; arr: string; escales?: string[] }): string[] {
-  return [v.dep, ...(v.escales || []), v.arr].filter(Boolean);
+export function itineraire(v: { dep: string; arr: string; escales?: string[]; etapes?: Escale[] }): string[] {
+  return [v.dep, ...(v.etapes ? v.etapes.map((e) => e.code) : v.escales || []), v.arr].filter(Boolean);
 }
-export function routeTexte(v: { dep: string; arr: string; escales?: string[] }, sep = ' → '): string {
-  return [v.dep || '?', ...(v.escales || []), v.arr || '?'].join(sep);
+export function routeTexte(v: { dep: string; arr: string; escales?: string[]; etapes?: Escale[] }, sep = ' → '): string {
+  return [v.dep || '?', ...(v.etapes ? v.etapes.map((e) => e.code) : v.escales || []), v.arr || '?'].join(sep);
 }
 
 // ---- Durées ----

@@ -114,3 +114,25 @@ export function nuitAero(date: string, code: string): { debut: string; fin: stri
   if (!debut || !fin) return null;
   return { debut, fin };
 }
+
+// Nuit sur un vol avec escales moteurs tournants : somme des tronçons (vol et attente au sol à chaque escale).
+// Renvoie aussi, pour chaque escale, si l'arrivée et le redépart se font de nuit.
+export function calcNuitItin(
+  date: string, dep: string, depTime: string, arr: string, arrTime: string,
+  etapes: { code: string; date: string; arrTime: string; depTime: string }[] = [],
+): (NuitCalc & { escales: { attNuit: boolean; decNuit: boolean }[] }) | null {
+  if (!etapes.length) { const c = calcNuit(date, dep, depTime, arr, arrTime); return c && { ...c, escales: [] }; }
+  const pts: { code: string; date: string; t: string }[] = [{ code: dep, date, t: depTime }];
+  for (const e of etapes) pts.push({ code: e.code, date: e.date || date, t: e.arrTime }, { code: e.code, date: e.date || date, t: e.depTime });
+  pts.push({ code: arr, date: etapes[etapes.length - 1].date || date, t: arrTime });
+  const seg: NuitCalc[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const c = calcNuit(pts[i - 1].date, pts[i - 1].code, pts[i - 1].t, pts[i].code, pts[i].t);
+    if (!c) return null;
+    seg.push(c);
+  }
+  return {
+    nuit: seg.reduce((s, c) => s + c.nuit, 0), decNuit: seg[0].decNuit, attNuit: seg[seg.length - 1].attNuit,
+    escales: etapes.map((_, i) => ({ attNuit: seg[2 * i].attNuit, decNuit: seg[2 * i + 2].decNuit })),
+  };
+}
