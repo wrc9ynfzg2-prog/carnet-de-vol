@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
 import { openStore, get, put, putMany, list, recalcQualifs } from './store';
-import { addMonths, type TypeAvion, type Qualif, type Vol } from './model';
+import { addMonths, type TypeAvion, type Qualif, type Vol, type Reglages } from './model';
 import { loadAerodromes } from './aero';
 import { initSync } from './sync';
 import { App } from './ui/App';
@@ -46,6 +46,15 @@ async function migrations() {
   }
   // Avions exploités en équipage (E121, JS41, Falcon) : pas de décollage si aucun atterrissage noté,
   // c'est l'autre pilote qui était aux commandes (FCL.060 : seul aux commandes) — 2026-12-03
+  // Annulation (2026-12-08) de la fonction « CDA OPS » posée par la version précédente : profil PIL CONF, sans standardisation de nuit
+  if (!localStorage.getItem('migr-cdaops-annul')) {
+    const r = get<Reglages>('reglages', 'reglages') as any;
+    if (r?.profilMarine?.fonction) {
+      const { fonction, ...pm } = r.profilMarine;
+      await put('reglages', { ...r, profilMarine: { ...pm, nuitStd: false } } as Reglages);
+    }
+    if (r) localStorage.setItem('migr-cdaops-annul', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))
