@@ -120,7 +120,7 @@ function Marine() {
         <Chips options={Object.fromEntries(UNITES.map((u) => [u, u]))} value={unites} onChange={(v) => majUnites(v.length ? v : ['28F'])} />
         <p class="hint">
           Seules les échéances des unités cochées sont suivies et affichées. Les échéances civiles (licences, médical, expérience récente) sont toujours suivies.
-          {' '}Profil : {p.fonction || 'PIL CONF'}{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}.
+          {' '}Profil : PIL CONF{p.nuitStd ? ' (standardisation de nuit)' : ''} · FAMI : {p.fami ? 'depuis le ' + dateFr(p.fami) : 'non'} · Vol de groupe : {p.volGroupe ? 'depuis le ' + dateFr(p.volGroupe) : 'non'} · Piste courte : {p.pisteCourte ? 'depuis le ' + dateFr(p.pisteCourte) : 'non'}.
           {' '}Validité jusqu'à la fin du mois de l'échéance ; EPA à 4 mois renouvelables dans les 45 jours avant la fin.
         </p>
       </Card>

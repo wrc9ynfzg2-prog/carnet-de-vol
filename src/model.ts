@@ -231,8 +231,7 @@ export interface Reglages extends Base {
     fami: string; // date d'activation, '' si inactif
     volGroupe: string;
     pisteCourte: string;
-    nuitStd: boolean; // PIL ENT / PIL OPS / CDA OPS seulement (déduit de fonction)
-    fonction?: string; // PIL CONF, PIL ENT, PIL OPS, CDA OPS
+    nuitStd: boolean; // PIL ENT / PIL OPS seulement
     unites: string[]; // unités dont les EQA / EPA sont suivis
   };
   actionsPerso: ActionPerso[];
