@@ -88,11 +88,11 @@ function Marine() {
       <Toggle value={p.actif} onChange={(b) => sp({ actif: b })} label="Suivre les EQA / EPA de la Marine nationale" />
       {p.actif && (
         <>
-          <p class="hint">Profil PIL CONF. Activez une compétence à la date où vous l'obtenez : les EQA / EPA concernés démarrent à cette date.</p>
+          <Field label="Fonction"><Select value={p.fonction || 'PIL CONF'} options={['PIL CONF', 'PIL ENT', 'PIL OPS', 'CDA OPS']} onChange={(f) => sp({ fonction: f, nuitStd: f !== 'PIL CONF' })} /></Field>
+          <p class="hint">PIL ENT, PIL OPS et CDA OPS : standardisation de nuit tous les 6 mois. Activez une compétence à la date où vous l'obtenez : les EQA / EPA concernés démarrent à cette date.</p>
           {act('fami', 'FAMI', 'Standardisation de jour tous les 4 mois au lieu de 3.')}
-          {act('volGroupe', 'Qualifié vol de groupe', "Active l'EPA « vol de groupe » (6 mois).")}
-          {act('pisteCourte', 'Qualifié piste courte (CS23)', "Active l'EQA « piste limitative » (4 mois).")}
-          <Toggle value={p.nuitStd} onChange={(b) => sp({ nuitStd: b })} label="Standardisation de nuit (PIL ENT / PIL OPS uniquement)" />
+          {act('volGroupe', 'Compétence ailier de reprise vol de groupe', "Active l'EPA « vol de groupe » (6 mois).")}
+          {act('pisteCourte', 'Compétence piste limitative', "Active l'EQA « piste limitative » : 1 percée, 1 atterrissage, 1 décollage (4 mois).")}
         </>
       )}
     </Card>

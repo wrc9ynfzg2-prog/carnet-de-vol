@@ -32,14 +32,14 @@ export interface ActionPeriodique {
 }
 const toujours = () => '';
 export const ACTIONS: ActionPeriodique[] = [
-  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: 'Conférence de survie', mois: () => 12, finAnnee: true, activeDepuis: toujours, unite: '28F' },
-  { id: 'eqa-evac', famille: 'EQA', nature: 'SOL', libelle: "Exercice d'évacuation", mois: () => 12, finAnnee: true, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-survie', famille: 'EQA', nature: 'SOL', libelle: 'Conférence de survie', mois: () => 12, activeDepuis: toujours, unite: '28F' },
+  { id: 'eqa-evac', famille: 'EQA', nature: 'SOL', libelle: "Exercice d'évacuation", mois: () => 12, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-ccp', famille: 'EQA', nature: 'SOL', libelle: 'Contrôle de connaissance particulière', mois: () => 12, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-att', famille: 'EQA', nature: 'VOL', libelle: '3 atterrissages dont au moins 1 de nuit', mois: () => 1, activeDepuis: toujours, unite: '28F', note: 'Sans atterrissage de nuit dans le mois : vol de jour uniquement.' },
   { id: 'eqa-app', famille: 'EQA', nature: 'VOL', libelle: "3 procédures d'arrivée aux instruments dont 1 en 2D", mois: () => 1, activeDepuis: toujours, unite: '28F', compteur: { nb: 3, min2D: 1 } },
   { id: 'eqa-prevol', famille: 'EQA', nature: 'VOL', libelle: '1 visite PREVOL', mois: () => 1, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-stdj', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de jour', mois: (p, d) => (p.fami && d >= p.fami ? 4 : 3), activeDepuis: toujours, unite: '28F' },
-  { id: 'eqa-stdn', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de nuit (PIL ENT / PIL OPS)', mois: () => 6, activeDepuis: (p) => (p.nuitStd ? '' : null), unite: '28F' },
+  { id: 'eqa-stdn', famille: 'EQA', nature: 'VOL', libelle: '1 vol de standardisation de nuit (PIL ENT / PIL OPS / CDA OPS)', mois: () => 6, activeDepuis: (p) => (p.nuitStd ? '' : null), unite: '28F' },
   { id: 'eqa-nba', famille: 'EQA', nature: 'VOL', libelle: '1 navigation basse altitude', mois: () => 3, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-gtp', famille: 'EQA', nature: 'VOL', libelle: '1 extinction / rallumage GTP', mois: () => 6, activeDepuis: toujours, unite: '28F' },
   { id: 'eqa-train', famille: 'EQA', nature: 'VOL', libelle: '1 sortie du train en secours', mois: () => 12, activeDepuis: toujours, unite: '28F' },
@@ -50,7 +50,7 @@ export const ACTIONS: ActionPeriodique[] = [
   { id: 'epa-nba', famille: 'EPA', nature: 'VOL', libelle: '1 navigation basse altitude OU 1 vol mixte (CAM/CAG)', mois: () => 6, activeDepuis: toujours, unite: '28F' },
   { id: 'epa-ifretr', famille: 'EPA', nature: 'VOL', libelle: "1 IFR à l'étranger (procédure anglaise)", mois: () => 6, activeDepuis: toujours, unite: '28F' },
   { id: 'epa-af', famille: 'EPA', nature: 'VOL', libelle: '1 procédure atterrissage forcé simulé', mois: () => 6, activeDepuis: toujours, unite: '28F' },
-  { id: 'epa-groupe', famille: 'EPA', nature: 'VOL', libelle: '1 vol de groupe (équipier / leader)', mois: () => 6, activeDepuis: (p) => p.volGroupe || null, unite: '28F' },
+  { id: 'epa-groupe', famille: 'EPA', nature: 'VOL', libelle: '1 vol de groupe (compétence ailier de reprise)', mois: () => 6, activeDepuis: (p) => p.volGroupe || null, unite: '28F' },
 ];
 
 export const UNITES = ['28F', '24F', '57S', '21F/23F', 'EAT', '50S'];
