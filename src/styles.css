@@ -276,3 +276,5 @@ select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; 
 .escales-liste li { display: flex; align-items: center; gap: 8px; padding: 10px 4px; border-top: 1px solid var(--line, #e5e7eb); cursor: pointer; }
 .escales-liste li .muted { flex: 1; font-size: 13px; }
 .escale-actions { justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.sous-groupe { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #6b7280); margin: 14px 0 4px; }
+.sous-groupe:first-of-type { margin-top: 4px; }

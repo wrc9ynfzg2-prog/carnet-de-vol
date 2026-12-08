@@ -133,8 +133,13 @@ function Marine() {
             <Card title={`${u} · ${fam}`} actions={<button class="btn small" onClick={() => setAjout(ajout === cle ? null : cle)}>+ Ajouter</button>}>
               {ajout === cle && <AjoutAction unite={u} famille={fam} onDone={() => setAjout(null)} />}
               {!lignes.length && <p class="muted">Aucune échéance {fam} enregistrée pour {u}. Ajoute-les avec « + Ajouter » quand tu les connais.</p>}
+              {(['SOL', 'VOL'] as const).map((nat) => {
+                const sous = lignes.filter((a) => (actions.find((x) => x.id === a.id)?.nature || 'VOL') === nat);
+                if (!sous.length) return null;
+                return (<>
+              <h3 class="sous-groupe">{fam} {nat}</h3>
               <ul class="alertes">
-                {lignes.map((a) => {
+                {sous.map((a) => {
                   const act = actions.find((x) => x.id === a.id)!;
                   const hist = act?.compteur ? approchesDatees(a.id) : realisationsDe(a.id);
                   return (
@@ -155,6 +160,8 @@ function Marine() {
                   );
                 })}
               </ul>
+                </>);
+              })}
             </Card>
           );
         });
