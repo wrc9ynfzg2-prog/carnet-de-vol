@@ -63,6 +63,13 @@ export function FormVol({ id }: { id: string }) {
       if ('depTime' in p || 'arrTime' in p) {
         const d = diffTimes(n.depTime, n.arrTime);
         if (d) n.total = d;
+        else if ('depTime' in p && !n.arrTime && n.depTime && n.total > 0) n.arrTime = ajouterMinutes(n.depTime, n.total);
+      }
+      // Heure d'arrivée depuis l'heure de départ + temps de vol (reste modifiable à la main ensuite)
+      let arrCalculee = false;
+      if ('total' in p && !('arrTime' in p) && n.depTime && n.total > 0) {
+        n.arrTime = ajouterMinutes(n.depTime, n.total);
+        arrCalculee = true;
       }
       if (('total' in p || 'depTime' in p || 'arrTime' in p) && fnMode !== 'split') n.fn = { ...emptyFn(), [fnMode]: n.total };
       // Nuit proposée automatiquement (crépuscule civil)
@@ -71,7 +78,7 @@ export function FormVol({ id }: { id: string }) {
       const sig = (e: Escale) => [e.code, e.date, e.arrTime, e.depTime].join('|');
       const changees = (n.etapes || []).map((e, i) => !old.etapes?.[i] || sig(old.etapes[i]) !== sig(e));
       const itinChange = 'etapes' in p && (changees.some(Boolean) || (old.etapes || []).length !== (n.etapes || []).length);
-      if (autoNuit && (['date', 'dep', 'arr', 'depTime', 'arrTime'].some((k) => k in p) || itinChange)) {
+      if (autoNuit && (['date', 'dep', 'arr', 'depTime', 'arrTime'].some((k) => k in p) || arrCalculee || itinChange)) {
         const c = calcNuitItin(n.date, n.dep, n.depTime, n.arr, n.arrTime, n.etapes);
         if (c) n = appliquerNuit(n, c, changees);
       }
@@ -191,7 +198,7 @@ export function FormVol({ id }: { id: string }) {
           <Field label="Heure départ (cale, UTC)"><TimeInput value={v.depTime} onChange={(s) => maj({ depTime: s })} /></Field>
           <TerrainField label="Arrivée" value={v.arr} onChange={(s) => maj({ arr: s })} />
           <Field label="Heure arrivée (cale, UTC)"><TimeInput value={v.arrTime} onChange={(s) => maj({ arrTime: s })} /></Field>
-          <Field label="Temps total" hint={v.depTime && v.arrTime ? 'calculé depuis les heures' : undefined}><HmInput value={v.total} onChange={(m) => maj({ total: m })} /></Field>
+          <Field label="Temps total" hint={v.depTime ? (v.arrTime ? 'lié aux heures : le modifier recalcule l\'arrivée' : 'remplit l\'heure d\'arrivée') : undefined}><HmInput value={v.total} onChange={(m) => maj({ total: m })} /></Field>
           {v.demiJournee && <Field label="Demi-journée (reprise)"><input value={v.demiJournee} onInput={(e) => maj({ demiJournee: (e.target as HTMLInputElement).value })} /></Field>}
         </div>
         {!large && (v.etapes || []).length > 0 && (
@@ -497,3 +504,11 @@ export function TypeFields({ t, s, nouveau }: { t: TypeAvion; s: (p: Partial<Typ
   );
 }
 export { newId };
+
+/** Heure « HH:MM » + minutes, modulo 24 h (vol qui passe minuit). */
+function ajouterMinutes(t: string, m: number): string {
+  const [h, mn] = t.split(':').map(Number);
+  if (!/^\d\d?:\d\d$/.test(t) || isNaN(h) || isNaN(mn)) return '';
+  const x = (((h * 60 + mn + m) % 1440) + 1440) % 1440;
+  return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+}
