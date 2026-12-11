@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
-import { openStore, get, put, putMany, list, recalcQualifs } from './store';
+import { openStore, get, put, putMany, list, recalcQualifs, remove } from './store';
 import { addMonths, type TypeAvion, type Qualif, type Vol, type Reglages } from './model';
 import { loadAerodromes } from './aero';
 import { initSync } from './sync';
@@ -54,6 +54,11 @@ async function migrations() {
       await put('reglages', { ...r, profilMarine: { ...pm, nuitStd: false } } as Reglages);
     }
     if (r) localStorage.setItem('migr-cdaops-annul', '1');
+  }
+  // Électrocardiogramme et audiogramme : plus suivis (demande du pilote, 2026-12-11)
+  if (!localStorage.getItem('migr-ecg-audio') && list<Qualif>('qualifs').length) {
+    for (const id of ['q-ecg', 'q-audio']) if (get<Qualif>('qualifs', id)) await remove('qualifs', id);
+    localStorage.setItem('migr-ecg-audio', '1');
   }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];

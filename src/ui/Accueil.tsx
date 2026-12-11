@@ -115,10 +115,10 @@ function TableauDeBord({ marine }: { marine: Alerte[] }) {
   return (
     <Card title="Tableau de bord">
       {marine.length > 0 && (
-        <a class="jauges petit" href="#/echeances">
-          <Jauge titre="EQA" alertes={marine.filter((a) => a.groupe === 'EQA')} />
-          <Jauge titre="EPA" alertes={marine.filter((a) => a.groupe === 'EPA')} />
-        </a>
+        <div class="jauges petit">
+          <a class="jauge-lien" href="#/echeances/eqa"><Jauge titre="EQA" alertes={marine.filter((a) => a.groupe === 'EQA')} /></a>
+          <a class="jauge-lien" href="#/echeances/epa"><Jauge titre="EPA" alertes={marine.filter((a) => a.groupe === 'EPA')} /></a>
+        </div>
       )}
       <table class="tdb">
         <thead><tr><th>Heures</th><th>Dernier mois</th><th>4 mois</th><th>12 mois</th></tr></thead>

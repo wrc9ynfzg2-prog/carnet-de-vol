@@ -48,7 +48,7 @@ export function App() {
     case 'seance': page = <FormSeance id={arg} key={arg} />; break;
     case 'stats': page = <Stats />; break;
     case 'carte': page = <Carte />; break;
-    case 'echeances': page = <Echeances />; break;
+    case 'echeances': page = <Echeances cible={arg} key={arg || ''} />; break;
     case 'exports': page = <Exports />; break;
     case 'reglages': page = <Reglages section={arg} />; break;
     case 'plus': page = <Plus />; break;

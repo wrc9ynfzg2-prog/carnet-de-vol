@@ -20,8 +20,15 @@ function groupeQualif(q?: Qualif): string {
 }
 const parDate = (a: Alerte[]) => [...a].sort((x, y) => (x.echeance || '9999').localeCompare(y.echeance || '9999') || x.titre.localeCompare(y.titre));
 
-export function Echeances() {
-  const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>('qualifs');
+export function Echeances({ cible }: { cible?: string } = {}) {
+  // #/echeances/eqa ou #/echeances/epa : ouvre l'onglet EQA / EPA sur la bonne famille (cercles de l'accueil)
+  const fam = cible === 'eqa' ? 'EQA' : cible === 'epa' ? 'EPA' : '';
+  const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>(fam ? 'marine' : 'qualifs');
+  useEffect(() => {
+    if (!fam) return;
+    const t = setTimeout(() => document.getElementById('fam-' + fam)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    return () => clearTimeout(t);
+  }, [fam]);
   const [edit, setEdit] = useState<Qualif | null>(null);
   const [maj, setMaj] = useState<string | null>(null);
   const reg = reglages();
@@ -140,6 +147,7 @@ function Marine() {
           const lignes = deU.filter((a) => a.groupe === fam).sort((x, y) => (x.echeance || '0000').localeCompare(y.echeance || '0000') || x.titre.localeCompare(y.titre));
           const cle = u + fam;
           return (
+            <div id={u === unites[0] ? 'fam-' + fam : undefined} class="ancre-fam">
             <Card title={`${u} · ${fam}`} actions={<button class="btn small" onClick={() => setAjout(ajout === cle ? null : cle)}>+ Ajouter</button>}>
               {ajout === cle && <AjoutAction unite={u} famille={fam} onDone={() => setAjout(null)} />}
               {!lignes.length && <p class="muted">Aucune échéance {fam} enregistrée pour {u}. Ajoute-les avec « + Ajouter » quand tu les connais.</p>}
@@ -176,6 +184,7 @@ function Marine() {
                 </>);
               })}
             </Card>
+            </div>
           );
         });
       })}
