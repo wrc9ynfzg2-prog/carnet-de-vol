@@ -21,12 +21,19 @@ const icCarte = (
   </svg>
 );
 
+// Icône Simulateur (écran de simu, choisie par le pilote le 2026-12-11)
+const icSimu = (
+  <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M3 11.5l18-2.5" /><path d="M8 20h8M12 16v4" />
+  </svg>
+);
+
 const NAV: [string, string, ComponentChildren][] = [
   ['/', 'Accueil', '⌂'],
   ['/vols', 'Vols', '☰'],
   ['/vol/nouveau', 'Nouveau vol', '＋'],
   ['/echeances', 'Échéances', '⏱'],
-  ['/seances', 'Simulateur', '▣'],
+  ['/seances', 'Simulateur', icSimu],
   ['/stats', 'Statistiques', '∑'],
   ['/carte', 'Carte', icCarte],
   ['/exports', 'Exports', '⇪'],
