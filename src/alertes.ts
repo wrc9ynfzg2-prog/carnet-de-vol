@@ -83,9 +83,19 @@ export function realisationsDe(actionId: string): string[] {
 // EQA/EPA déduits automatiquement des vols militaires
 // Étranger = terrain dont le code OACI ne commence pas par LF (règle du pilote)
 const etranger = (code: string) => !!code && !/^LF/i.test(code.trim());
+// IFR à l'étranger : temps IFR noté ou approche aux instruments notée, et un terrain hors LF (escales comprises)
+const ifrEtranger = (v: Vol) => (v.ifr > 0 || v.approches.some((a) => a.nb > 0)) && itineraire(v).some(etranger);
+// Pourquoi le dernier vol à l'étranger n'a pas compté (aide au pilote)
+function diagEtranger(derniere?: string): string {
+  const v = list<Vol>('vols').filter((x) => x.date && itineraire(x).some(etranger) && (!derniere || x.date > derniere))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!v) return '';
+  const pb = [v.regime !== 'militaire' ? `régime ${v.regime === 'civil' ? 'civil' : v.regime}, pas militaire` : '', !(v.ifr > 0 || v.approches.length) ? 'ni temps IFR ni approche notés' : ''].filter(Boolean);
+  return pb.length ? `Vol du ${dateFr(v.date)} (${itineraire(v).join(' → ')}) non compté : ${pb.join(' et ')}` : '';
+}
 export function autoDates(actionId: string): string[] {
   const vols = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire');
-  if (actionId === 'epa-ifretr') return vols.filter((v) => v.ifr > 0 && itineraire(v).some(etranger)).map((v) => v.date);
+  if (actionId === 'epa-ifretr') return vols.filter(ifrEtranger).map((v) => v.date);
   if (actionId === 'eqa-att') {
     // 3 atterrissages (TAG compris) dans le mois calendaire : acquis le jour du 3e
     const out: string[] = [];
@@ -191,7 +201,7 @@ export function alertesMarine(j = today()): Alerte[] {
     out.push({
       id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
-      detail: (a.id === 'eqa-att' ? attNuitMois(j) : '') + (derniere ? `${a.compteur ? 'Acquis' : 'Fait'} le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : a.compteur ? 'Pas encore acquis' : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : '') + (compte ? ` · ${compte}` : ''),
+      detail: (a.id === 'eqa-att' ? attNuitMois(j) : '') + (a.id === 'epa-ifretr' && diagEtranger(derniere) ? diagEtranger(derniere) + ' · ' : '') + (derniere ? `${a.compteur ? 'Acquis' : 'Fait'} le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : a.compteur ? 'Pas encore acquis' : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : '') + (compte ? ` · ${compte}` : ''),
       echeance,
     });
   }
