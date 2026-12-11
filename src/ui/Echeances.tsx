@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Jauge, JaugeHeures, JaugeNormeA } from './Jauge';
-import { Card, Pastille, Progres, Field, Select, Toggle, Chips } from './kit';
+import { Card, Pastille, Etat, Progres, Field, Select, Toggle, Chips } from './kit';
 import { alertesQualifs, alertesExperience, alertesMarine, heuresPeriodes, normeA, toutesActions, UNITES, realisationsDe, approchesDatees, echeanceAction, Alerte } from '../alertes';
 import { list, put, remove, get, reglages, recalcQualifs, echeanceCalculee } from '../store';
 import { Qualif, Realisation, REGIMES, Regime, newId, today, dateFr, ActionPerso, hm } from '../model';
@@ -23,6 +23,7 @@ const parDate = (a: Alerte[]) => [...a].sort((x, y) => (x.echeance || '9999').lo
 export function Echeances() {
   const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>('qualifs');
   const [edit, setEdit] = useState<Qualif | null>(null);
+  const [maj, setMaj] = useState<string | null>(null);
   const reg = reglages();
   const qa = alertesQualifs();
 
@@ -53,9 +54,18 @@ export function Echeances() {
           <Card title={g} actions={gi === 0 ? <button class="btn small" onClick={() => setEdit({ id: newId('q'), updatedAt: 0, nom: '', regime: 'civil', cadre: 'civil', mode: 'echeance', delivrance: '', echeance: '', preavis: [90, 30], code: '', notes: '' })}>+ Ajouter</button> : undefined}>
             <ul class="alertes">
               {items.map((a) => (
-                <li onClick={() => setEdit(structuredClone(get<Qualif>('qualifs', a.id)!))} class="click">
-                  <Pastille niveau={a.niveau} />
-                  <div><div class="t">{a.titre} <span class={'reg ' + get<Qualif>('qualifs', a.id)?.regime}>{get<Qualif>('qualifs', a.id)?.regime === 'national' ? 'ULM' : REGIMES[get<Qualif>('qualifs', a.id)?.regime || 'civil'].split(' ')[0]}</span></div><div class="d">{a.detail}</div></div>
+                <li class={'ligne-ech etat-' + a.niveau}>
+                  <div class="haut">
+                    <div class="grow click" onClick={() => setEdit(structuredClone(get<Qualif>('qualifs', a.id)!))}>
+                      <div class="t">{a.titre} <span class={'reg ' + get<Qualif>('qualifs', a.id)?.regime}>{get<Qualif>('qualifs', a.id)?.regime === 'national' ? 'ULM' : REGIMES[get<Qualif>('qualifs', a.id)?.regime || 'civil'].split(' ')[0]}</span></div>
+                      <div class="d">{a.detail}</div>
+                    </div>
+                    <div class="droite">
+                      <Etat niveau={a.niveau} label={a.niveau === 'gris' ? 'Sans échéance' : undefined} />
+                      {a.niveau !== 'gris' && <button class="btn small primary" onClick={() => setMaj(maj === a.id ? null : a.id)}>Mettre à jour</button>}
+                    </div>
+                  </div>
+                  {maj === a.id && <MajQualif q={get<Qualif>('qualifs', a.id)!} onClose={() => setMaj(null)} />}
                 </li>
               ))}
             </ul>
@@ -77,13 +87,12 @@ export function Echeances() {
         <Card title="Calculé depuis le carnet">
           <ul class="alertes">
             {alertesExperience().map((a) => (
-              <li>
-                <Pastille niveau={a.niveau} />
-                <div>
+              <li class={'ligne-ech etat-' + a.niveau}>
+                <div class="haut"><div class="grow">
                   <div class="t">{a.titre}</div>
                   <div class="d">{a.detail}</div>
                   {a.progres && <div class="prog">{a.progres.map((p) => <Progres {...p} />)}</div>}
-                </div>
+                </div><div class="droite"><Etat niveau={a.niveau} /></div></div>
               </li>
             ))}
           </ul>
@@ -104,6 +113,7 @@ function Marine() {
   const al = alertesMarine();
   const actions = toutesActions();
   const [ouvert, setOuvert] = useState<string | null>(null);
+  const [majA, setMajA] = useState<string | null>(null);
   const [ajout, setAjout] = useState<string | null>(null);
   const majUnites = (u: string[]) => put('reglages', { ...reg, profilMarine: { ...p, unites: UNITES.filter((x) => u.includes(x)) } } as any);
   async function supprimerPerso(id: string) {
@@ -143,19 +153,22 @@ function Marine() {
                   const act = actions.find((x) => x.id === a.id)!;
                   const hist = act?.compteur ? approchesDatees(a.id) : realisationsDe(a.id);
                   return (
-                    <li>
-                      <Pastille niveau={a.niveau} />
-                      <div class="grow">
-                        <div class="t">{a.titre}</div>
-                        <div class="d">{a.detail}</div>
-                        {act?.note && <div class="d">{act.note}</div>}
-                        {ouvert === a.id && (act?.compteur ? <HistoriqueApproches action={a.id} /> : <Historique action={a.id} />)}
-                        {ouvert === a.id && act?.perso && <button class="link danger" onClick={() => supprimerPerso(a.id)}>Supprimer cette échéance</button>}
+                    <li class={'ligne-ech etat-' + a.niveau}>
+                      <div class="haut">
+                        <div class="grow">
+                          <div class="t">{a.titre}</div>
+                          <div class="d">{a.detail}</div>
+                          {act?.note && <div class="d">{act.note}</div>}
+                        </div>
+                        <div class="droite">
+                          <Etat niveau={a.niveau} label={a.niveau === 'rouge' ? 'À faire' : undefined} />
+                          <button class="btn small primary" onClick={() => setMajA(majA === a.id ? null : a.id)}>Mettre à jour</button>
+                          <button class="link" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>Historique ({hist.length}) {ouvert === a.id ? '⌃' : '⌄'}</button>
+                        </div>
                       </div>
-                      <div class="col">
-                        <Saisie action={a.id} compteur={!!act?.compteur} />
-                        <button class="btn small" onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>Historique ({hist.length}) {ouvert === a.id ? '⌃' : '⌄'}</button>
-                      </div>
+                      {majA === a.id && <Saisie action={a.id} compteur={!!act?.compteur} onClose={() => setMajA(null)} />}
+                      {ouvert === a.id && (act?.compteur ? <HistoriqueApproches action={a.id} /> : <Historique action={a.id} />)}
+                      {ouvert === a.id && act?.perso && <button class="link danger" onClick={() => supprimerPerso(a.id)}>Supprimer cette échéance</button>}
                     </li>
                   );
                 })}
@@ -191,25 +204,50 @@ function AjoutAction({ unite, famille, onDone }: { unite: string; famille: 'EQA'
 }
 
 // Date de réalisation propre à chaque EQA / EPA
-function Saisie({ action, compteur }: { action: string; compteur?: boolean }) {
+function Saisie({ action, compteur, onClose }: { action: string; compteur?: boolean; onClose: () => void }) {
   const [date, setDate] = useState(today());
   const [type, setType] = useState<'2D' | '3D'>('2D');
-  const [ok, setOk] = useState(false);
   async function enregistrer() {
     if (!date) return;
     await put('realisations', { id: newId('r'), updatedAt: 0, action, date, note: compteur ? type : '' } as Realisation);
-    setOk(true);
-    setTimeout(() => setOk(false), 1500);
+    onClose();
   }
   return (
-    <div class="saisie">
-      <input type="date" value={date} max={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />
+    <div class="panneau-maj">
+      <Field label={compteur ? "Date de l'approche" : 'Fait le'}><input type="date" value={date} max={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} /></Field>
       {compteur && (
-        <div class="seg mini2">
-          {(['2D', '3D'] as const).map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}
-        </div>
+        <Field label="Type"><div class="seg mini2">
+          {(['2D', '3D'] as const).map((t) => <button type="button" class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}
+        </div></Field>
       )}
-      <button class="btn small primary" onClick={enregistrer}>{ok ? '✓' : compteur ? 'Ajouter' : 'Fait le'}</button>
+      <div class="row">
+        <button class="btn" onClick={onClose}>Annuler</button>
+        <button class="btn primary" onClick={enregistrer}>Enregistrer</button>
+      </div>
+    </div>
+  );
+}
+
+// Mise à jour rapide d'une qualification : date du contrôle (échéance recalculée si la validité est connue), sinon nouvelle échéance
+function MajQualif({ q, onClose }: { q: Qualif; onClose: () => void }) {
+  const [date, setDate] = useState(today());
+  const [ech, setEch] = useState(q.echeance || '');
+  const auto = !!q.validiteMois;
+  const apercu = auto ? echeanceCalculee({ ...q, delivrance: date }, list<Qualif>('qualifs').map((x) => (x.id === q.id ? { ...q, delivrance: date } : x))) : ech;
+  async function ok() {
+    await put('qualifs', { ...q, delivrance: date || q.delivrance, echeance: auto ? apercu || q.echeance : ech, mode: 'echeance' } as Qualif);
+    await recalcQualifs();
+    onClose();
+  }
+  return (
+    <div class="panneau-maj">
+      <Field label="Date du contrôle / de la visite"><input type="date" value={date} max={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} /></Field>
+      {auto ? <Field label="Nouvelle échéance (calculée)"><input type="date" value={apercu || ''} disabled /></Field>
+        : <Field label="Nouvelle échéance"><input type="date" value={ech} onInput={(e) => setEch((e.target as HTMLInputElement).value)} /></Field>}
+      <div class="row">
+        <button class="btn" onClick={onClose}>Annuler</button>
+        <button class="btn primary" onClick={ok}>Enregistrer</button>
+      </div>
     </div>
   );
 }

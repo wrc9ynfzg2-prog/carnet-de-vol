@@ -124,6 +124,11 @@ export function Card(p: { title?: ComponentChildren; children: ComponentChildren
 export function Pastille(p: { niveau: string }) {
   return <span class={'pastille ' + p.niveau} />;
 }
+// État bien visible : pastille + mot (À jour / À renouveler / Échu)
+export const ETATS: Record<string, string> = { vert: 'À jour', orange: 'À renouveler', rouge: 'Échu', gris: '—' };
+export function Etat(p: { niveau: string; label?: string }) {
+  return <span class={'etat ' + p.niveau}><span class="pt" />{p.label || ETATS[p.niveau] || ''}</span>;
+}
 
 export function Progres(p: { label: string; fait: number; requis: number; fmt?: 'hm' }) {
   const pc = Math.min(100, (p.fait / p.requis) * 100);

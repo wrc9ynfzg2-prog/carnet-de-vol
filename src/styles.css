@@ -278,3 +278,19 @@ select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; 
 .escale-actions { justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .sous-groupe { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #6b7280); margin: 14px 0 4px; }
 .sous-groupe:first-of-type { margin-top: 4px; }
+/* Échéances : état bien visible */
+.etat { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: #e5e7eb; color: #374151; }
+.etat .pt { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.etat.vert { background: #dcfce7; color: #15803d; }
+.etat.orange { background: #ffedd5; color: #c2410c; }
+.etat.rouge { background: #fee2e2; color: #b91c1c; }
+.alertes li.ligne-ech { display: block; border-left: 5px solid var(--gris, #9ca3af); padding: 10px 0 10px 12px; margin-bottom: 6px; border-radius: 4px; }
+.alertes li.ligne-ech.etat-vert { border-left-color: var(--vert); }
+.alertes li.ligne-ech.etat-orange { border-left-color: var(--orange); background: rgba(234, 88, 12, .04); }
+.alertes li.ligne-ech.etat-rouge { border-left-color: var(--rouge); background: rgba(220, 38, 38, .05); }
+.ligne-ech .haut { display: flex; gap: 12px; align-items: flex-start; }
+.ligne-ech .grow { flex: 1; min-width: 0; }
+.ligne-ech .droite { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.panneau-maj { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.panneau-maj .row { margin-left: auto; gap: 8px; }
+@media (max-width: 600px) { .ligne-ech .haut { flex-wrap: wrap; } .ligne-ech .droite { flex-direction: row; flex-wrap: wrap; width: 100%; justify-content: flex-start; align-items: center; } .panneau-maj .row { margin-left: 0; width: 100%; } }
