@@ -12,14 +12,23 @@ import { Reglages } from './Reglages';
 import { compteAlertes } from '../alertes';
 import { etat, onSync } from '../sync';
 
-const NAV: [string, string, string][] = [
+import type { ComponentChildren } from 'preact';
+
+// Icône Carte (carte dépliée, choisie par le pilote le 2026-12-11)
+const icCarte = (
+  <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" />
+  </svg>
+);
+
+const NAV: [string, string, ComponentChildren][] = [
   ['/', 'Accueil', '⌂'],
   ['/vols', 'Vols', '☰'],
   ['/vol/nouveau', 'Nouveau vol', '＋'],
   ['/echeances', 'Échéances', '⏱'],
   ['/seances', 'Simulateur', '▣'],
   ['/stats', 'Statistiques', '∑'],
-  ['/carte', 'Carte', '◍'],
+  ['/carte', 'Carte', icCarte],
   ['/exports', 'Exports', '⇪'],
   ['/reglages', 'Réglages', '⚙'],
 ];
