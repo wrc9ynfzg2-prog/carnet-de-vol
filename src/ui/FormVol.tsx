@@ -53,7 +53,8 @@ export function FormVol({ id }: { id: string }) {
 
   const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
   const aeronefs = list<Aeronef>('aeronefs');
-  const affectations = [...new Set(list<Vol>('vols').map((x) => x.affectation).filter(Boolean))];
+  // Affectations déjà utilisées (une nouvelle affectation tapée est retenue dès que le vol est enregistré)
+  const affectations = [...new Set(list<Vol>('vols').map((x) => (x.affectation || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const militaire = v.regime === 'militaire' && reglages().profilMarine.actif;
 
   function maj(p: Partial<Vol>) {
@@ -133,7 +134,7 @@ export function FormVol({ id }: { id: string }) {
     // Escale sans aucun compteur saisi : 1 atterrissage et 1 décollage de jour par défaut (un 0 choisi à la main est respecté)
     const etapes = (v.etapes || []).map((e) => ({ ...e, code: e.code.toUpperCase().trim() })).filter((e) => e.code)
       .map((e) => (e.attJour || e.attNuit || e.decJour || e.decNuit || e.tag || e.tagNuit ? e : { ...e, attJour: 1, decJour: 1 }));
-    const out: Vol = avecEscales({ ...v, etapes, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim() });
+    const out: Vol = avecEscales({ ...v, etapes, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim(), affectation: (v.affectation || '').trim() });
     if (out.immat && out.typeCode && !get('aeronefs', out.immat)) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
     await saveWithJournal('vols', out);
     if (suite) {
@@ -243,8 +244,7 @@ export function FormVol({ id }: { id: string }) {
           {/* ULM classe 3 = régime national : une seule notion, pas de choix à faire */}
           {v.categorie !== 'ulm' && <Field label="Régime"><Select value={v.regime} options={Object.fromEntries(Object.entries(REGIMES).filter(([k]) => k !== 'national'))} onChange={(r: Regime) => maj({ regime: r })} /></Field>}
           <Field label="Affectation / club">
-            <input list="affs" value={v.affectation} onInput={(e) => maj({ affectation: (e.target as HTMLInputElement).value })} />
-            <datalist id="affs">{affectations.map((a) => <option value={a} />)}</datalist>
+            <ChoixAffectation valeur={v.affectation} liste={affectations} onChange={(a) => maj({ affectation: a })} />
           </Field>
         </div>
         {nouveauType && <NouveauType onDone={(code) => { setNouveauType(false); if (code) choisirType(code); }} />}
@@ -511,4 +511,27 @@ function ajouterMinutes(t: string, m: number): string {
   if (!/^\d\d?:\d\d$/.test(t) || isNaN(h) || isNaN(mn)) return '';
   const x = (((h * 60 + mn + m) % 1440) + 1440) % 1440;
   return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+}
+
+/** Affectation : liste déroulante (sans affectation, affectations déjà utilisées, nouvelle) ; « Nouvelle » ouvre un champ texte. */
+function ChoixAffectation({ valeur, liste, onChange }: { valeur: string; liste: string[]; onChange: (a: string) => void }) {
+  const connue = !valeur || liste.includes(valeur);
+  const [saisie, setSaisie] = useState(!connue);
+  if (saisie)
+    return (
+      <div class="row">
+        <input value={valeur} placeholder="Nouvelle affectation (ex. club, escadrille)" autoFocus onInput={(e) => onChange((e.target as HTMLInputElement).value)} />
+        <button type="button" class="btn small" onClick={() => { setSaisie(false); if (!liste.includes(valeur.trim())) onChange(''); else onChange(valeur.trim()); }}>Liste</button>
+      </div>
+    );
+  return (
+    <select value={valeur} onChange={(e) => {
+      const x = (e.target as HTMLSelectElement).value;
+      if (x === '__nouvelle') { setSaisie(true); onChange(''); } else onChange(x);
+    }}>
+      <option value="">Sans affectation (avion privé…)</option>
+      {liste.map((a) => <option value={a}>{a}</option>)}
+      <option value="__nouvelle">+ Nouvelle affectation…</option>
+    </select>
+  );
 }
