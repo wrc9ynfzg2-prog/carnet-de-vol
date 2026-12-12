@@ -298,3 +298,15 @@ select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; 
 .jauge-lien { display: block; color: inherit; text-decoration: none; }
 .ancre-fam { scroll-margin-top: 12px; }
 .ic-svg { width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+
+.acc-haut { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+.acc-haut > .card { margin-bottom: 14px; }
+.acc-cats { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--line); }
+.acc-cats th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: right; padding: 6px 4px 2px; }
+.acc-cats td { padding: 5px 4px; text-align: left; } .acc-cats td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.acc-cats td.muted { font-weight: 400; }
+.acc-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+@media (max-width: 819px) {
+  .acc-haut, .acc-deux { grid-template-columns: 1fr; }
+}
+.acc-haut .jauges.petit { border-bottom: none; margin: 0; padding-bottom: 0; }
