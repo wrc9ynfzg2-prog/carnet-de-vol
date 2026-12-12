@@ -6,6 +6,10 @@ import { loadAerodromes } from './aero';
 import { initSync } from './sync';
 import { App } from './ui/App';
 import './styles.css';
+import { appliquerTheme } from './theme';
+
+appliquerTheme();
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', appliquerTheme);
 
 registerSW({ immediate: true });
 

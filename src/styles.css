@@ -5,9 +5,6 @@
   --r: 12px;
   color-scheme: light dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0b1420; --card: #13202f; --ink: #e6edf3; --muted: #8b99a8; --line: #243447; --navy: #08111c; }
-}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; }
 a { color: var(--accent); text-decoration: none; }
@@ -188,10 +185,6 @@ svg.map { display: block; width: 100%; height: auto; cursor: grab; }
 .map circle { stroke: #fff; stroke-width: 0.6; fill-opacity: 0.9; cursor: pointer; }
 .map circle.sel { stroke: #000; stroke-width: 1.5; }
 .map text { fill: #233; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 2.5px; pointer-events: none; }
-@media (prefers-color-scheme: dark) {
-  .map .sea { fill: #0e2236; } .map .land { fill: #1d2f42; stroke: #35506b; } .map .grat { stroke: #183049; }
-  .map text { fill: #e6edf3; stroke: #0e2236; }
-}
 .mapctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .mapctl button { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 18px; cursor: pointer; }
 .legend { position: absolute; left: 10px; bottom: 8px; display: flex; gap: 10px; font-size: 12px; background: color-mix(in srgb, var(--card) 85%, transparent); padding: 3px 8px; border-radius: 6px; }
@@ -310,3 +303,64 @@ select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; 
   .acc-haut, .acc-deux { grid-template-columns: 1fr; }
 }
 .acc-haut .jauges.petit { border-bottom: none; margin: 0; padding-bottom: 0; }
+
+/* ===== Thèmes : sombre (réglage ou appareil en mode sombre) et nuit rouge ===== */
+:root[data-theme="sombre"] { --bg: #0b1420; --card: #13202f; --ink: #e6edf3; --muted: #8b99a8; --line: #243447; --navy: #08111c; color-scheme: dark; }
+:root[data-theme="sombre"] .map .sea { fill: #0e2236; } :root[data-theme="sombre"] .map .land { fill: #1d2f42; stroke: #35506b; } :root[data-theme="sombre"] .map .grat { stroke: #183049; }
+:root[data-theme="sombre"] .map text { fill: #e6edf3; stroke: #0e2236; }
+:root[data-theme="sombre"] .etat { background: #243447; color: #cbd5e1; }
+:root[data-theme="sombre"] .etat.vert { background: rgba(26, 127, 55, .25); color: #6ee7a0; }
+:root[data-theme="sombre"] .etat.orange { background: rgba(217, 119, 6, .22); color: #fdba74; }
+:root[data-theme="sombre"] .etat.rouge { background: rgba(209, 36, 47, .25); color: #fca5a5; }
+:root[data-theme="sombre"] .leafmap { background: #0e2236; }
+:root[data-theme="sombre"] .leafmap .leaflet-tile-pane { filter: brightness(.72) contrast(1.08); }
+:root[data-theme="sombre"] .leaflet-control-layers, :root[data-theme="sombre"] .leaflet-bar a, :root[data-theme="sombre"] .leaflet-popup-content-wrapper, :root[data-theme="sombre"] .leaflet-popup-tip { background: var(--card); color: var(--ink); border-color: var(--line); }
+:root[data-theme="nuit"] { --bg: #0b1420; --card: #13202f; --ink: #e6edf3; --muted: #8b99a8; --line: #243447; --navy: #08111c; color-scheme: dark; }
+:root[data-theme="nuit"] .map .sea { fill: #0e2236; } :root[data-theme="nuit"] .map .land { fill: #1d2f42; stroke: #35506b; } :root[data-theme="nuit"] .map .grat { stroke: #183049; }
+:root[data-theme="nuit"] .map text { fill: #e6edf3; stroke: #0e2236; }
+:root[data-theme="nuit"] .etat { background: #243447; color: #cbd5e1; }
+:root[data-theme="nuit"] .etat.vert { background: rgba(26, 127, 55, .25); color: #6ee7a0; }
+:root[data-theme="nuit"] .etat.orange { background: rgba(217, 119, 6, .22); color: #fdba74; }
+:root[data-theme="nuit"] .etat.rouge { background: rgba(209, 36, 47, .25); color: #fca5a5; }
+:root[data-theme="nuit"] .leafmap { background: #0e2236; }
+:root[data-theme="nuit"] .leafmap .leaflet-tile-pane { filter: brightness(.72) contrast(1.08); }
+:root[data-theme="nuit"] .leaflet-control-layers, :root[data-theme="nuit"] .leaflet-bar a, :root[data-theme="nuit"] .leaflet-popup-content-wrapper, :root[data-theme="nuit"] .leaflet-popup-tip { background: var(--card); color: var(--ink); border-color: var(--line); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] { --bg: #0b1420; --card: #13202f; --ink: #e6edf3; --muted: #8b99a8; --line: #243447; --navy: #08111c; color-scheme: dark; }
+  :root[data-theme="auto"] .map .sea { fill: #0e2236; } :root[data-theme="auto"] .map .land { fill: #1d2f42; stroke: #35506b; } :root[data-theme="auto"] .map .grat { stroke: #183049; }
+  :root[data-theme="auto"] .map text { fill: #e6edf3; stroke: #0e2236; }
+  :root[data-theme="auto"] .etat { background: #243447; color: #cbd5e1; }
+  :root[data-theme="auto"] .etat.vert { background: rgba(26, 127, 55, .25); color: #6ee7a0; }
+  :root[data-theme="auto"] .etat.orange { background: rgba(217, 119, 6, .22); color: #fdba74; }
+  :root[data-theme="auto"] .etat.rouge { background: rgba(209, 36, 47, .25); color: #fca5a5; }
+  :root[data-theme="auto"] .leafmap { background: #0e2236; }
+  :root[data-theme="auto"] .leafmap .leaflet-tile-pane { filter: brightness(.72) contrast(1.08); }
+  :root[data-theme="auto"] .leaflet-control-layers, :root[data-theme="auto"] .leaflet-bar a, :root[data-theme="auto"] .leaflet-popup-content-wrapper, :root[data-theme="auto"] .leaflet-popup-tip { background: var(--card); color: var(--ink); border-color: var(--line); }
+}
+/* Nuit rouge : rouge sur noir, faible luminance, pour préserver la vision nocturne */
+:root[data-theme="nuit"] {
+  --bg: #000; --card: #0c0202; --ink: #ff4a3d; --muted: #9e3328; --line: #2a0a07; --accent: #ff3b30; --accent-ink: #000;
+  --navy: #000; --rouge: #ff2d20; --orange: #e0601c; --vert: #a8452a; --gris: #5a1c16;
+  --mil: #d0342c; --civ: #ff5a3d; --nat: #b8452a;
+}
+:root[data-theme="nuit"] nav.side, :root[data-theme="nuit"] nav.side .brand { color: var(--ink); }
+:root[data-theme="nuit"] nav.side { border-right: 1px solid var(--line); }
+:root[data-theme="nuit"] nav.side a { color: var(--muted); }
+:root[data-theme="nuit"] nav.side a.on { background: rgba(255, 59, 48, .14); color: var(--ink); }
+:root[data-theme="nuit"] .chip.on, :root[data-theme="nuit"] .seg.mini2 button.on, :root[data-theme="nuit"] nav.bottom a.plus .ic,
+:root[data-theme="nuit"] .badge, :root[data-theme="nuit"] .reg, :root[data-theme="nuit"] .btn.primary { color: #000; }
+:root[data-theme="nuit"] .etat, :root[data-theme="nuit"] .etat.vert, :root[data-theme="nuit"] .etat.orange, :root[data-theme="nuit"] .etat.rouge { background: rgba(255, 59, 48, .12); color: var(--ink); }
+:root[data-theme="nuit"] .etat.vert { color: var(--vert); }
+:root[data-theme="nuit"] .alertes li.ligne-ech.etat-orange, :root[data-theme="nuit"] .alertes li.ligne-ech.etat-rouge { background: rgba(255, 59, 48, .05); }
+:root[data-theme="nuit"] .leafmap { background: #000; }
+:root[data-theme="nuit"] .leafmap .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.45) sepia(1) saturate(5) hue-rotate(-25deg); }
+:root[data-theme="nuit"] .map .sea { fill: #050000; } :root[data-theme="nuit"] .map .land { fill: #160303; stroke: #3a0d09; } :root[data-theme="nuit"] .map .grat { stroke: #200605; }
+:root[data-theme="nuit"] .map text { fill: var(--ink); stroke: #000; }
+:root[data-theme="nuit"] .map circle, :root[data-theme="nuit"] .leaflet-interactive { stroke: #000; }
+:root[data-theme="nuit"] input, :root[data-theme="nuit"] select, :root[data-theme="nuit"] textarea { background: #000; color: var(--ink); border-color: var(--line); }
+:root[data-theme="nuit"] ::placeholder { color: var(--gris); }
+.theme-btn { margin-top: auto; background: rgba(255, 255, 255, .08); color: inherit; border: none; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+nav.side .theme-btn + .syncstate { margin-top: 8px; }
+.seg.vertical { flex-direction: column; }
+.seg.vertical button { text-align: left; }
+:root[data-theme="clair"] { color-scheme: light; }

@@ -11,6 +11,7 @@ import { Exports } from './Exports';
 import { Reglages } from './Reglages';
 import { compteAlertes } from '../alertes';
 import { etat, onSync } from '../sync';
+import { THEMES, setTheme, themeSuivant } from '../theme';
 
 import type { ComponentChildren } from 'preact';
 
@@ -86,6 +87,7 @@ export function App() {
               {p === '/echeances' && badge}
             </a>
           ))}
+          <button class="theme-btn" onClick={() => { setTheme(themeSuivant()); setS((x) => x + 1); }} title="Changer de thème">☾ {THEMES[themeSuivant()].split(' (')[0]}</button>
           <a href="#/reglages/sync" class={'syncstate ' + (etat.erreur ? 'err' : '')}>{syncTxt}</a>
         </nav>
       )}
@@ -110,6 +112,7 @@ export function App() {
 }
 
 function Plus() {
+  const [, setS] = useState(0);
   return (
     <div class="page">
       <h1>Plus</h1>
@@ -118,6 +121,7 @@ function Plus() {
           <a href={'#' + p}><span class="ic">{i}</span>{l}<span class="chev">›</span></a>
         ))}
         <a href="#/reglages/sync"><span class="ic">⇅</span>Synchronisation<span class="chev">›</span></a>
+        <a href="#/plus" onClick={(e) => { e.preventDefault(); setTheme(themeSuivant()); setS((x) => x + 1); }}><span class="ic">☾</span>Passer en {THEMES[themeSuivant()].split(' (')[0].toLowerCase()}<span class="chev">›</span></a>
       </div>
     </div>
   );

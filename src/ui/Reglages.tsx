@@ -1,3 +1,4 @@
+import { theme, setTheme, THEMES, type Theme } from '../theme';
 import { useEffect, useState } from 'preact/hooks';
 import { Card, Field, Toggle, HmInput, Select, go } from './kit';
 import { reglages, put, list, get, remove, clearAll } from '../store';
@@ -9,6 +10,7 @@ import { etat, onSync, connexion, deconnexion, synchroniser, enregistrerConfig, 
 const SECTIONS: [string, string][] = [
   ['identite', 'Identité et licence'],
   ['saisie', 'Préférences de saisie'],
+  ['affichage', 'Affichage (mode sombre / nuit)'],
   ['marine', 'Profil Marine (EQA / EPA)'],
   ['types', "Types d'aéronefs"],
   ['aeronefs', 'Aéronefs'],
@@ -33,6 +35,7 @@ export function Reglages({ section }: { section?: string }) {
       <div class="titlebar"><h1><a href="#/reglages" class="back">‹</a> {titre}</h1></div>
       {section === 'identite' && <Identite />}
       {section === 'saisie' && <Saisie />}
+      {section === 'affichage' && <Affichage />}
       {section === 'marine' && <Marine />}
       {section === 'types' && <Types />}
       {section === 'aeronefs' && <Aeronefs />}
@@ -68,6 +71,20 @@ function Saisie() {
     <Card>
       <Toggle value={r.saisieDecimale !== false} onChange={(b) => set({ saisieDecimale: b })} label="Temps saisis en heures décimales" />
       <p class="hint">Activé : tape « 1,5 » pour 1 h 30, ou « 2 » pour 2 h. Le format « 1:30 » reste accepté. Désactivé : saisie en heures et minutes (« 1:30 »). Les temps restent enregistrés à la minute près.</p>
+    </Card>
+  );
+}
+
+function Affichage() {
+  const [t, setT] = useState<Theme>(theme());
+  return (
+    <Card>
+      <div class="seg vertical">
+        {(Object.keys(THEMES) as Theme[]).map((k) => (
+          <button class={t === k ? 'on' : ''} onClick={() => { setTheme(k); setT(k); }}>{THEMES[k]}</button>
+        ))}
+      </div>
+      <p class="hint">Sombre : fond noir bleuté, pour le soir. Nuit rouge : tout en rouge sur noir, très peu lumineux, pour garder la vision de nuit en vol. Le réglage est propre à cet appareil. Raccourci : le bouton lune du menu (iPad) ou de la page « Plus » (iPhone).</p>
     </Card>
   );
 }
