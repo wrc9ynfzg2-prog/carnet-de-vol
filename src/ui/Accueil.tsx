@@ -40,6 +40,109 @@ export function Accueil() {
       </div>
     );
 
+  const variante = localStorage.getItem('accueil-variante') || '';
+  const surveiller = (max: number) => (
+    <Card title="À surveiller" actions={<a href="#/echeances">Tout voir ›</a>}>
+      {alertes.length === 0 && <p class="muted">Rien d'urgent.</p>}
+      <ul class="alertes">
+        {alertes.slice(0, max).map((a) => (
+          <li>
+            <Pastille niveau={a.niveau} />
+            <div>
+              <div class="t">{a.titre}</div>
+              <div class="d">{a.detail}</div>
+              {a.progres && a.niveau !== 'vert' && <div class="prog">{a.progres.map((p) => <Progres {...p} />)}</div>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {alertes.length > max && <p class="muted">… et {alertes.length - max} autres.</p>}
+    </Card>
+  );
+  const derniersVols = (n: number) => (
+    <Card title="Derniers vols" actions={<a href="#/vols">Carnet ›</a>}>
+      <div class="vlist">{derniers.slice(0, n).map((v) => <LigneVol v={v} />)}</div>
+    </Card>
+  );
+  const jauges = marineToutes.length > 0 && (
+    <div class="jauges petit">
+      <a class="jauge-lien" href="#/echeances/eqa"><Jauge titre="EQA" alertes={marineToutes.filter((a) => a.groupe === 'EQA')} /></a>
+      <a class="jauge-lien" href="#/echeances/epa"><Jauge titre="EPA" alertes={marineToutes.filter((a) => a.groupe === 'EPA')} /></a>
+    </div>
+  );
+  const parCat = (c: Categorie[]) => cats.filter((x) => c.includes(x.c));
+  const somCat = (c: Categorie[], f: (x: (typeof cats)[0]) => number) => parCat(c).reduce((a, x) => a + f(x), 0);
+  const blocs: [string, Categorie[] | null][] = [['Avion', ['avion']], ['ULM', ['ulm']], ['Planeur', ['planeur', 'tmg']], ['Simulateur', null]];
+
+  if (variante === 'A')
+    return (
+      <div class="page">
+        <h1>Carnet de vol</h1>
+        <section class="card grand-total">
+          <div class="gt-l">Total des heures de vol</div>
+          <div class="gt-v">{hm(somCat(['avion', 'ulm', 'planeur', 'tmg'], (x) => x.t.total), '0:00')}</div>
+          <div class="gt-sous quatre">
+            {blocs.map(([l, c]) => (
+              <div>
+                <span>{l}</span>
+                <b>{hm(c ? somCat(c, (x) => x.t.total) : sim, '0:00')}</b>
+                <em>{c ? 'PIC ' + hm(somCat(c, (x) => x.t.picEasa), '0:00') : 'hors temps de vol'}</em>
+                {l === 'Avion' && <em>civil {hm(somCat(c!, (x) => x.civ), '0:00')} · mil. {hm(somCat(c!, (x) => x.mil), '0:00')}</em>}
+              </div>
+            ))}
+          </div>
+        </section>
+        <TableauDeBord marine={marineToutes} />
+        {surveiller(8)}
+        {derniersVols(5)}
+      </div>
+    );
+
+  if (variante === 'B')
+    return (
+      <div class="page">
+        <h1>Carnet de vol</h1>
+        <div class="acc-haut">
+          <section class="card grand-total">
+            <div class="gt-l">Total des heures de vol</div>
+            <div class="gt-v">{hm(somCat(['avion', 'ulm', 'planeur', 'tmg'], (x) => x.t.total), '0:00')}</div>
+            <table class="acc-cats">
+              <thead><tr><th></th><th>Total</th><th>PIC</th></tr></thead>
+              <tbody>
+                {blocs.map(([l, c]) => (
+                  <tr><td>{l}</td><td class="num">{hm(c ? somCat(c, (x) => x.t.total) : sim, '0:00')}</td><td class="num muted">{c ? hm(somCat(c, (x) => x.t.picEasa), '0:00') : '—'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <Card title="EQA / EPA">{jauges}</Card>
+        </div>
+        <TableauDeBord marine={[]} />
+        <div class="acc-deux">
+          {surveiller(5)}
+          {derniersVols(5)}
+        </div>
+      </div>
+    );
+
+  if (variante === 'C')
+    return (
+      <div class="page">
+        <h1>Carnet de vol</h1>
+        <div class="chips-tot">
+          <div class="ct main"><span>Total</span><b>{hm(somCat(['avion', 'ulm', 'planeur', 'tmg'], (x) => x.t.total), '0:00')}</b></div>
+          {blocs.map(([l, c]) => (
+            <div class="ct"><span>{l}</span><b>{hm(c ? somCat(c, (x) => x.t.total) : sim, '0:00')}</b></div>
+          ))}
+        </div>
+        <TableauDeBord marine={marineToutes} />
+        <div class="acc-deux">
+          {surveiller(4)}
+          {derniersVols(4)}
+        </div>
+      </div>
+    );
+
   return (
     <div class="page">
       <h1>Carnet de vol</h1>
