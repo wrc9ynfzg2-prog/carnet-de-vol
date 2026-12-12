@@ -53,13 +53,18 @@ export function FormVol({ id }: { id: string }) {
 
   const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
   const aeronefs = list<Aeronef>('aeronefs');
-  // Affectations déjà utilisées (une nouvelle affectation tapée est retenue dès que le vol est enregistré)
-  const affectations = [...new Set(list<Vol>('vols').map((x) => (x.affectation || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  // Affectations déjà utilisées, selon le régime : un vol civil ou ULM ne propose pas les affectations militaires (28F, 24F, CEFAé, phases…).
+  // Une nouvelle affectation tapée est retenue dès que le vol est enregistré.
+  const affectations = affectationsPour(v.regime === 'militaire');
   const militaire = v.regime === 'militaire' && reglages().profilMarine.actif;
 
   function maj(p: Partial<Vol>) {
     setV((old) => {
       let n = { ...old, ...p };
+      // Passage en civil / ULM : on retire une affectation militaire (et inversement)
+      if ('regime' in p && !('affectation' in p) && n.affectation && !affectationsPour(n.regime === 'militaire').includes(n.affectation)) n.affectation = '';
+      // Une affectation militaire (24F, 28F, CEFAé, phases) passe le vol en militaire
+      if ('affectation' in p && estAffMilitaire(n.affectation || '') && n.regime !== 'militaire') n.regime = 'militaire';
       // Temps total depuis les heures cale
       if ('depTime' in p || 'arrTime' in p) {
         const d = diffTimes(n.depTime, n.arrTime);
@@ -534,4 +539,18 @@ function ChoixAffectation({ valeur, liste, onChange }: { valeur: string; liste: 
       <option value="__nouvelle">+ Nouvelle affectation…</option>
     </select>
   );
+}
+
+const AFFECTATIONS_CIVILES = ['ULM Guiscriff'];
+/** 24F, 28F, CEFAé et les phases de formation sont forcément militaires (pilote, 2026-12-12) */
+export function estAffMilitaire(a: string): boolean {
+  return /^(24F|28F|CEF ?A[ée]?|Phase\b)/i.test(a.trim());
+}
+function affectationsPour(militaire: boolean): string[] {
+  const s = new Set(militaire ? [] : AFFECTATIONS_CIVILES);
+  for (const x of list<Vol>('vols')) {
+    const a = (x.affectation || '').trim();
+    if (a && !['Vol à voile', 'Aviation générale'].includes(a) && !(militaire ? false : estAffMilitaire(a)) && ((x.regime === 'militaire') === militaire || (militaire && estAffMilitaire(a)))) s.add(a);
+  }
+  return [...s].sort((a, b) => a.localeCompare(b, 'fr'));
 }

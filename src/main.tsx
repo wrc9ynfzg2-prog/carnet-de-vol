@@ -12,6 +12,7 @@ appliquerTheme();
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', appliquerTheme);
 
 registerSW({ immediate: true });
+const PAS_AFFECTATION = ['Vol à voile', 'Aviation générale'];
 
 (async () => {
   try {
@@ -63,6 +64,12 @@ async function migrations() {
   if (!localStorage.getItem('migr-ecg-audio') && list<Qualif>('qualifs').length) {
     for (const id of ['q-ecg', 'q-audio']) if (get<Qualif>('qualifs', id)) await remove('qualifs', id);
     localStorage.setItem('migr-ecg-audio', '1');
+  }
+  // « Vol à voile » et « Aviation générale » ne sont pas des affectations : retirées des vols (pilote, 2026-12-12)
+  if (!localStorage.getItem('migr-volavoile') && list<Vol>('vols').length) {
+    const maj = list<Vol>('vols').filter((v) => PAS_AFFECTATION.includes(v.affectation)).map((v) => ({ ...v, affectation: '' }));
+    if (maj.length) await putMany('vols', maj);
+    localStorage.setItem('migr-volavoile', '1');
   }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
