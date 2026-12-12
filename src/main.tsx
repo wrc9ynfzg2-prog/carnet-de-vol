@@ -71,6 +71,15 @@ async function migrations() {
     if (maj.length) await putMany('vols', maj);
     localStorage.setItem('migr-volavoile', '1');
   }
+  // Avions privés (PA32 F-HUPE, C152 TW N67329, DR380 F-BRVD) : vols sans affectation (pilote, 2026-12-12)
+  if (!localStorage.getItem('migr-prives') && list<Vol>('vols').length) {
+    const prive = (v: Vol) => ['F-HUPE', 'N67329', 'F-BRVD'].includes((v.immat || '').toUpperCase().replace(/\s/g, '')) || ['PA32', 'C152 TW', 'DR380'].includes(v.typeCode);
+    const maj = list<Vol>('vols').filter((v) => prive(v) && v.affectation).map((v) => ({ ...v, affectation: '' }));
+    // Cessna 206 F-BRII : affectation Speed Air
+    for (const v of list<Vol>('vols')) if ((v.immat || '').toUpperCase().replace(/[\s-]/g, '') === 'FBRII' && v.affectation !== 'Speed Air') maj.push({ ...v, affectation: 'Speed Air' });
+    if (maj.length) await putMany('vols', maj);
+    localStorage.setItem('migr-prives', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))

@@ -541,7 +541,7 @@ function ChoixAffectation({ valeur, liste, onChange }: { valeur: string; liste: 
   );
 }
 
-const AFFECTATIONS_CIVILES = ['ULM Guiscriff'];
+const AFFECTATIONS_CIVILES = ['ULM Guiscriff', 'Speed Air'];
 /** 24F, 28F, CEFAé et les phases de formation sont forcément militaires (pilote, 2026-12-12) */
 export function estAffMilitaire(a: string): boolean {
   return /^(24F|28F|CEF ?A[ée]?|Phase\b)/i.test(a.trim());
