@@ -10,13 +10,14 @@ type Cat = '' | 'avion' | 'ulm' | 'planeur';
 type Reg = '' | 'civil' | 'militaire';
 type Regle = '' | 'IFR' | 'VFR';
 type JN = '' | 'jour' | 'nuit';
+type Fn = '' | 'pic' | 'instr' | 'copi' | 'dual';
 type Periode = 'tout' | 'mois' | '90j' | '4m' | '12m' | 'annee' | 'anneeP' | 'perso';
 const PERIODES: Record<Periode, string> = { tout: 'Tout le carnet', mois: 'Mois en cours', '90j': '90 derniers jours', '4m': '4 mois glissants', '12m': '12 mois glissants', annee: 'Année en cours', anneeP: 'Année dernière', perso: 'Dates au choix' };
 const CATS: Record<Exclude<Cat, ''>, Categorie[]> = { avion: ['avion'], ulm: ['ulm'], planeur: ['planeur', 'tmg'] };
 const DETAILS: Dimension[] = ['typeCode', 'annee', 'mois', 'categorie', 'regime', 'regle', 'jourNuit', 'fonction', 'immat', 'affectation', 'moteurs', 'equipage'];
 
-interface Etat { periode: Periode; du: string; au: string; cat: Cat; type: string; reg: Reg; regle: Regle; jn: JN; immat: string; aff: string; detail: Dimension | ''; reps: boolean; avance: boolean }
-const mem: Etat = { periode: 'tout', du: '', au: '', cat: '', type: '', reg: '', regle: '', jn: '', immat: '', aff: '', detail: 'typeCode', reps: true, avance: false };
+interface Etat { periode: Periode; du: string; au: string; cat: Cat; type: string; reg: Reg; fn: Fn; regle: Regle; jn: JN; immat: string; aff: string; detail: Dimension | ''; reps: boolean; avance: boolean }
+const mem: Etat = { periode: 'tout', du: '', au: '', cat: '', type: '', reg: '', fn: '', regle: '', jn: '', immat: '', aff: '', detail: 'typeCode', reps: true, avance: false };
 
 function bornes(p: Periode, du: string, au: string): [string, string] {
   const j = today(), y = +j.slice(0, 4);
@@ -33,13 +34,19 @@ function bornes(p: Periode, du: string, au: string): [string, string] {
 }
 
 /** Minutes du vol qui répondent aux conditions IFR/VFR et jour/nuit. Exact sauf si le vol mélange les deux (alors au prorata). */
-function retenu(v: Vol, regle: Regle, jn: JN): { min: number; estime: boolean } {
+function minutesFn(v: Vol, fn: Fn): number {
+  return fn === 'pic' ? v.fn.pic + v.fn.spic + v.fn.picus : fn ? v.fn[fn] : v.total;
+}
+function retenu(v: Vol, regle: Regle, jn: JN, fn: Fn = ''): { min: number; estime: boolean } {
   const t = v.total;
   if (!t) return { min: 0, estime: false };
+  const ff = Math.min(1, minutesFn(v, fn) / t);
+  if (fn && ff <= 0) return { min: 0, estime: false };
   const fr = regle === 'IFR' ? v.ifr / t : regle === 'VFR' ? (t - v.ifr) / t : 1;
   const fj = jn === 'nuit' ? v.nuit / t : jn === 'jour' ? (t - v.nuit) / t : 1;
-  const estime = !!regle && !!jn && fr > 0 && fr < 1 && fj > 0 && fj < 1;
-  return { min: Math.round(t * Math.max(0, Math.min(1, fr)) * Math.max(0, Math.min(1, fj))), estime };
+  const mixte = (x: number) => x > 0 && x < 1;
+  const estime = [regle ? fr : 1, jn ? fj : 1, fn ? ff : 1].filter(mixte).length > 1;
+  return { min: Math.round(t * Math.max(0, Math.min(1, fr)) * Math.max(0, Math.min(1, fj)) * ff), estime };
 }
 
 export function Stats() {
@@ -55,7 +62,7 @@ export function Stats() {
     (!du || (v.date && v.date >= du)) && (!au || (v.date && v.date <= au)) &&
     (!e.cat || CATS[e.cat].includes(v.categorie)) && (!e.type || v.typeCode === e.type) &&
     matchRegimes(v, e.reg ? [e.reg] : []) && (!e.immat || v.immat === e.immat) && (!e.aff || v.affectation === e.aff));
-  const lignes = vols.map((v) => ({ v, ...retenu(v, e.regle, e.jn) })).filter((x) => x.min > 0 || (!e.regle && !e.jn));
+  const lignes = vols.map((v) => ({ v, ...retenu(v, e.regle, e.jn, e.fn) })).filter((x) => x.min > 0 || (!e.regle && !e.jn && !e.fn));
   const somme = (f: (x: (typeof lignes)[0]) => number) => lignes.reduce((a, x) => a + f(x), 0);
   const prorata = (x: (typeof lignes)[0], m: number) => (x.v.total ? Math.round((m * x.min) / x.v.total) : 0);
   const heures = somme((x) => x.min);
@@ -69,8 +76,8 @@ export function Stats() {
   // Reports des carnets papier : seulement s'ils correspondent (pas de période de début, pas de condition IFR/nuit, pas de type)
   const f = { ...filtreVide(), categories: e.cat ? CATS[e.cat] : [], regimes: e.reg ? [e.reg] : [], au, du, typeCode: e.type, immat: e.immat, affectation: e.aff };
   const rp = e.reps && !e.regle && !e.jn ? reportsActifs(f) : [];
-  const heuresRep = rp.reduce((a, r) => a + r.total, 0);
-  const picRep = rp.reduce((a, r) => a + r.pic + r.instr, 0);
+  const heuresRep = rp.reduce((a, r) => a + (e.fn === 'pic' ? r.pic : e.fn ? r[e.fn] : r.total), 0);
+  const picRep = rp.reduce((a, r) => a + (e.fn === 'pic' ? r.pic : e.fn === 'instr' ? r.instr : e.fn ? 0 : r.pic + r.instr), 0);
 
   const groupes = e.detail ? grouperRetenu(lignes, e.detail as Dimension) : [];
   const max = Math.max(1, ...groupes.map((g) => g[1].min));
@@ -81,6 +88,7 @@ export function Stats() {
     e.cat ? { avion: 'en avion', ulm: 'en ULM', planeur: 'en planeur (TMG compris)' }[e.cat] : '',
     e.type ? 'sur ' + e.type : '',
     e.reg === 'militaire' ? 'militaires' : e.reg === 'civil' ? 'civiles' : '',
+    e.fn ? { pic: 'comme CDB', instr: "d'instruction (instructeur)", copi: 'comme copilote', dual: 'en double commande (élève)' }[e.fn] : '',
     e.periode === 'tout' ? 'depuis le début' : du && au ? `du ${dateFr(du)} au ${dateFr(au)}` : du ? `depuis le ${dateFr(du)}` : au ? `jusqu'au ${dateFr(au)}` : '',
   ].filter(Boolean).join(' ');
 
@@ -116,6 +124,8 @@ export function Stats() {
             <Field label="Type d'aéronef"><Select value={e.type} vide="Tous les types" options={typesDispo} onChange={(type) => set({ type })} /></Field>
             <div class="lab">Régime</div>
             <Seg val={e.reg} opts={[['', 'Tous'], ['civil', 'Civil'], ['militaire', 'Militaire']]} on={(reg) => set({ reg })} />
+            <div class="lab">Ma fonction à bord</div>
+            <Seg val={e.fn} opts={[['', 'Toutes'], ['pic', 'CDB'], ['instr', 'Instruction'], ['copi', 'Copilote'], ['dual', 'Élève']]} on={(fn) => set({ fn })} />
             <button type="button" class="link" onClick={() => set({ avance: !e.avance })}>{e.avance ? 'Moins de critères ⌃' : 'Plus de critères (immatriculation, affectation, reports) ⌄'}</button>
             {e.avance && (
               <div class="grid deux">
@@ -130,7 +140,7 @@ export function Stats() {
             <Seg val={e.regle} opts={[['', 'Toutes'], ['IFR', 'IFR'], ['VFR', 'VFR']]} on={(regle) => set({ regle })} />
             <div class="lab">Jour / nuit</div>
             <Seg val={e.jn} opts={[['', 'Jour + nuit'], ['jour', 'Jour'], ['nuit', 'Nuit']]} on={(jn) => set({ jn })} />
-            <button type="button" class="link" onClick={() => set({ periode: 'tout', du: '', au: '', cat: '', type: '', reg: '', regle: '', jn: '', immat: '', aff: '' })}>Tout remettre à zéro</button>
+            <button type="button" class="link" onClick={() => set({ periode: 'tout', du: '', au: '', cat: '', type: '', reg: '', fn: '', regle: '', jn: '', immat: '', aff: '' })}>Tout remettre à zéro</button>
           </Card>
         </div>
 
@@ -146,8 +156,8 @@ export function Stats() {
             <div><span>Copilote</span><b>{hm(copi, '0:00')}</b></div>
             <div><span>Double</span><b>{hm(dual, '0:00')}</b></div>
             <div><span>Instructeur</span><b>{hm(instr, '0:00')}</b></div>
-            {!e.jn && <div><span>dont nuit</span><b>{hm(e.regle ? somme((x) => retenu(x.v, e.regle, 'nuit').min) : tot.nuit, '0:00')}</b></div>}
-            {!e.regle && <div><span>dont IFR</span><b>{hm(e.jn ? somme((x) => retenu(x.v, 'IFR', e.jn).min) : tot.ifr, '0:00')}</b></div>}
+            {!e.jn && <div><span>dont nuit</span><b>{hm(e.regle ? somme((x) => retenu(x.v, e.regle, 'nuit', e.fn).min) : tot.nuit, '0:00')}</b></div>}
+            {!e.regle && <div><span>dont IFR</span><b>{hm(e.jn ? somme((x) => retenu(x.v, 'IFR', e.jn, e.fn).min) : tot.ifr, '0:00')}</b></div>}
             <div><span>Atterrissages J / N</span><b>{tot.attJour} / {tot.attNuit}</b></div>
             <div><span>Approches</span><b>{tot.approches}</b></div>
           </div>

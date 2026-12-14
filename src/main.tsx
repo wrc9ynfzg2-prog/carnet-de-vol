@@ -86,6 +86,14 @@ async function migrations() {
     if (maj.length) await putMany('vols', maj);
     localStorage.setItem('migr-guiscriff', '1');
   }
+  // Vols déjà enregistrés en ULM au départ de Guiscriff (LFES) et sur l'A22 F-JMKX : vols d'instruction (fonction instructeur) (pilote, 2026-12-14)
+  if (!localStorage.getItem('migr-instr-ulm') && list<Vol>('vols').length) {
+    const maj = list<Vol>('vols')
+      .filter((v) => v.total > 0 && v.fn.instr !== v.total && ((v.categorie === 'ulm' && v.dep === 'LFES') || (v.immat || '').toUpperCase().replace(/[\s-]/g, '') === 'FJMKX'))
+      .map((v) => ({ ...v, fn: { pic: 0, spic: 0, picus: 0, copi: 0, dual: 0, instr: v.total }, cdb: 'SELF' }));
+    if (maj.length) await putMany('vols', maj);
+    localStorage.setItem('migr-instr-ulm', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))
