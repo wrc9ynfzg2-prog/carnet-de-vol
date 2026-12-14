@@ -80,6 +80,12 @@ async function migrations() {
     if (maj.length) await putMany('vols', maj);
     localStorage.setItem('migr-prives', '1');
   }
+  // Vols ULM au départ ou à l'arrivée de Guiscriff (LFES) sans affectation : « ULM Guiscriff » (pilote, 2026-12-14)
+  if (!localStorage.getItem('migr-guiscriff') && list<Vol>('vols').length) {
+    const maj = list<Vol>('vols').filter((v) => v.categorie === 'ulm' && !v.affectation && (v.dep === 'LFES' || v.arr === 'LFES')).map((v) => ({ ...v, affectation: 'ULM Guiscriff' }));
+    if (maj.length) await putMany('vols', maj);
+    localStorage.setItem('migr-guiscriff', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))
