@@ -2,7 +2,7 @@
 // Principe : chaque enregistrement porte updatedAt ; on envoie les modifications locales, puis on récupère
 // tout ce qui a changé côté serveur depuis la dernière synchro. En cas de conflit, la version la plus récente gagne.
 import { initializeApp, FirebaseApp } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, Auth, User, setPersistence, indexedDBLocalPersistence } from 'firebase/auth';
+import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut, Auth, User, setPersistence, indexedDBLocalPersistence } from 'firebase/auth';
 import { getFirestore, collection, doc, writeBatch, getDocs, query, where, orderBy, Firestore } from 'firebase/firestore/lite';
 import { COLLECTIONS, Collection } from './model';
 import { getDirty, setMeta, getMeta, mem, putMany, setOnLocalChange } from './store';
@@ -85,6 +85,10 @@ function planifier() {
 export async function connexion(email: string, mdp: string) {
   if (!auth) throw new Error('Synchronisation non configurée');
   await signInWithEmailAndPassword(auth, email, mdp);
+}
+export async function motDePasseOublie(email: string) {
+  if (!auth) throw new Error('Synchronisation non configurée');
+  await sendPasswordResetEmail(auth, email.trim());
 }
 export async function deconnexion() {
   if (auth) await signOut(auth);

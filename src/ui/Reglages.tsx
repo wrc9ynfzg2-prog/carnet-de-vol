@@ -5,7 +5,7 @@ import { reglages, put, putMany, list, get, remove, clearAll } from '../store';
 import { Reglages as R, Vol, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, REGIMES, Categorie, Regime, newId, hm, dateFr } from '../model';
 import { TypeFields, proches } from './FormVol';
 import { importerJson } from '../sauvegarde';
-import { etat, onSync, connexion, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
+import { etat, onSync, connexion, motDePasseOublie, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
 
 const SECTIONS: [string, string][] = [
   ['identite', 'Identité et licence'],
@@ -273,7 +273,14 @@ function Sync() {
             <Field label="Mot de passe"><input type="password" autoComplete="current-password" value={mdp} onInput={(e) => setMdp((e.target as HTMLInputElement).value)} /></Field>
           </div>
           {err && <div class="warn">{err}</div>}
-          <button class="btn primary" onClick={async () => { setErr(''); try { await connexion(email, mdp); } catch (e: any) { setErr('Connexion impossible : ' + (e.code || e.message)); } }}>Se connecter</button>
+          <div class="row wrap">
+            <button class="btn primary" onClick={async () => { setErr(''); try { await connexion(email, mdp); } catch (e: any) { setErr('Connexion impossible : ' + (e.code || e.message)); } }}>Se connecter</button>
+            <button class="btn" onClick={async () => {
+              if (!email.trim()) return setErr("Tape d'abord ton adresse e-mail, puis touche « Mot de passe oublié ».");
+              try { await motDePasseOublie(email); setErr(`E-mail envoyé à ${email.trim()} : ouvre le lien pour choisir un nouveau mot de passe (regarde aussi les indésirables).`); }
+              catch (e: any) { setErr('Envoi impossible : ' + (e.code || e.message)); }
+            }}>Mot de passe oublié</button>
+          </div>
         </>
       )}
     </Card>
