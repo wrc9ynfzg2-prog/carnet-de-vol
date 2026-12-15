@@ -107,6 +107,12 @@ async function migrations() {
     if (vols.length) await putMany('vols', vols);
     localStorage.setItem('migr-exploitants-1215', '1');
   }
+  // Exploitant « Marine nationale » retiré des appareils : certains n'en font pas partie (pilote, 2026-12-15). Le régime des vols ne change pas.
+  if (!localStorage.getItem('migr-sans-marine') && list<Aeronef>('aeronefs').length) {
+    const av = list<Aeronef>('aeronefs').filter((a) => /marine/i.test(a.exploitant || '')).map((a) => ({ ...a, exploitant: '' }));
+    if (av.length) await putMany('aeronefs', av);
+    localStorage.setItem('migr-sans-marine', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))
