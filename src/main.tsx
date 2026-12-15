@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
 import { openStore, get, put, putMany, list, recalcQualifs, remove } from './store';
-import { addMonths, type TypeAvion, type Qualif, type Vol, type Reglages } from './model';
+import { addMonths, type TypeAvion, type Qualif, type Vol, type Reglages, type Aeronef } from './model';
 import { loadAerodromes } from './aero';
 import { initSync } from './sync';
 import { App } from './ui/App';
@@ -93,6 +93,19 @@ async function migrations() {
       .map((v) => ({ ...v, fn: { pic: 0, spic: 0, picus: 0, copi: 0, dual: 0, instr: v.total }, cdb: 'SELF' }));
     if (maj.length) await putMany('vols', maj);
     localStorage.setItem('migr-instr-ulm', '1');
+  }
+  // Exploitants et affectations confirmés par le pilote (2026-12-15) : G3 F-JHPZ et Nynja F-JLEI = aéro-club ULM de Guiscriff ; DR221 F-BOZK = aéroclub de Lorient
+  if (!localStorage.getItem('migr-exploitants-1215') && list<Aeronef>('aeronefs').length) {
+    const CLUBS: [string, string, string][] = [['F-JHPZ', 'Aéro-club ULM de Guiscriff', 'ULM Guiscriff'], ['F-JLEI', 'Aéro-club ULM de Guiscriff', 'ULM Guiscriff'], ['F-BOZK', 'Aéroclub de Lorient', 'Aéroclub de Lorient']];
+    const av: Aeronef[] = [], vols: Vol[] = [];
+    for (const [id, exploitant, affectation] of CLUBS) {
+      const a = get<Aeronef>('aeronefs', id);
+      if (a && a.exploitant !== exploitant) av.push({ ...a, exploitant });
+      for (const v of list<Vol>('vols')) if (v.immat === id && v.affectation !== affectation) vols.push({ ...v, affectation });
+    }
+    if (av.length) await putMany('aeronefs', av);
+    if (vols.length) await putMany('vols', vols);
+    localStorage.setItem('migr-exploitants-1215', '1');
   }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
