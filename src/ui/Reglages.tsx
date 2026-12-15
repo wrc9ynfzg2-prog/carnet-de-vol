@@ -1,9 +1,9 @@
 import { theme, setTheme, THEMES, type Theme } from '../theme';
 import { useEffect, useState } from 'preact/hooks';
 import { Card, Field, Toggle, HmInput, Select, go } from './kit';
-import { reglages, put, list, get, remove, clearAll } from '../store';
+import { reglages, put, putMany, list, get, remove, clearAll } from '../store';
 import { Reglages as R, Vol, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, REGIMES, Categorie, Regime, newId, hm, dateFr } from '../model';
-import { TypeFields } from './FormVol';
+import { TypeFields, proches } from './FormVol';
 import { importerJson } from '../sauvegarde';
 import { etat, onSync, connexion, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
 
@@ -145,6 +145,16 @@ function Types() {
   );
 }
 
+// Changer le type d'un appareil change aussi le type de tous ses vols (une immatriculation = un seul appareil)
+async function changerType(x: Aeronef, typeCode: string) {
+  if (!typeCode || typeCode === x.typeCode) return;
+  const vols = list<Vol>('vols').filter((v) => v.immat === x.id && v.typeCode !== typeCode);
+  if (!confirm(`Passer ${x.id} en ${typeCode} ?${vols.length ? `\n${vols.length} vol(s) sur ${x.id} passeront aussi en ${typeCode}.` : ''}`)) return;
+  await put('aeronefs', { ...x, typeCode } as Aeronef);
+  const t = get<TypeAvion>('types', typeCode);
+  if (vols.length) await putMany('vols', vols.map((v) => ({ ...v, typeCode, categorie: t?.categorie || v.categorie })));
+}
+
 function Aeronefs() {
   const a = list<Aeronef>('aeronefs').sort((x, y) => x.typeCode.localeCompare(y.typeCode) || x.id.localeCompare(y.id, 'fr', { numeric: true }));
   const types = list<TypeAvion>('types').map((t) => t.id).sort();
@@ -155,11 +165,19 @@ function Aeronefs() {
         <input placeholder="Immatriculation" value={n.id} onInput={(e) => setN({ ...n, id: (e.target as HTMLInputElement).value.toUpperCase() })} />
         <Select value={n.typeCode} vide="Type" options={types} onChange={(x) => setN({ ...n, typeCode: x })} />
         <input placeholder="Exploitant" value={n.exploitant} onInput={(e) => setN({ ...n, exploitant: (e.target as HTMLInputElement).value })} />
-        <button class="btn primary" onClick={async () => { if (n.id && n.typeCode) { await put('aeronefs', { ...n, updatedAt: 0 } as Aeronef); setN({ id: '', typeCode: '', exploitant: '' }); } }}>Ajouter</button>
+        <button class="btn primary" onClick={async () => {
+          const id = n.id.trim();
+          if (!id || !n.typeCode) return;
+          const deja = get<Aeronef>('aeronefs', id);
+          if (deja) return alert(`${id} existe déjà (type ${deja.typeCode}) : une immatriculation ne peut désigner qu'un seul appareil.`);
+          const p = proches(id, a.map((x) => x.id));
+          if (p.length && !confirm(`« ${id} » ressemble à ${p.slice(0, 3).join(', ')} déjà dans la liste.\n\nOK : créer quand même « ${id} »\nAnnuler : ne rien créer (choisis l'appareil existant)`)) return;
+          await put('aeronefs', { ...n, id, updatedAt: 0 } as Aeronef); setN({ id: '', typeCode: '', exploitant: '' });
+        }}>Ajouter</button>
       </div>
       <table class="simple">
         <thead><tr><th>Immat.</th><th>Type</th><th>Exploitant</th><th /></tr></thead>
-        <tbody>{a.map((x) => <tr><td class="b">{x.id}</td><td>{x.typeCode}</td><td>{x.exploitant}</td><td><button class="link" onClick={() => confirm(`Retirer ${x.id} de la liste ? (les vols ne changent pas)`) && remove('aeronefs', x.id)}>retirer</button></td></tr>)}</tbody>
+        <tbody>{a.map((x) => <tr><td class="b">{x.id}</td><td><Select value={x.typeCode} options={types} onChange={(t) => changerType(x, t)} /></td><td>{x.exploitant}</td><td><button class="link" onClick={() => confirm(`Retirer ${x.id} de la liste ? (les vols ne changent pas)`) && remove('aeronefs', x.id)}>retirer</button></td></tr>)}</tbody>
       </table>
     </Card>
   );

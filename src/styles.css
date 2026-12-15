@@ -393,3 +393,4 @@ table.stats.detail .hbar { margin-top: 3px; }
   .res-grid { grid-template-columns: repeat(2, 1fr); }
   .resultat .big { font-size: 36px; margin: 2px 0 0; }
 }
+.grid > .field.wide { grid-column: 1 / -1; }

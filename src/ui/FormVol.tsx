@@ -53,6 +53,7 @@ export function FormVol({ id }: { id: string }) {
 
   const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
   const aeronefs = list<Aeronef>('aeronefs');
+  const avionConnu = !!v.immat && !!get<Aeronef>('aeronefs', v.immat);
   // Affectations déjà utilisées, selon le régime : un vol civil ou ULM ne propose pas les affectations militaires (28F, 24F, CEFAé, phases…).
   // Une nouvelle affectation tapée est retenue dès que le vol est enregistré.
   const affectations = affectationsPour(v.regime === 'militaire');
@@ -140,7 +141,9 @@ export function FormVol({ id }: { id: string }) {
     const etapes = (v.etapes || []).map((e) => ({ ...e, code: e.code.toUpperCase().trim() })).filter((e) => e.code)
       .map((e) => (e.attJour || e.attNuit || e.decJour || e.decNuit || e.tag || e.tagNuit ? e : { ...e, attJour: 1, decJour: 1 }));
     const out: Vol = avecEscales({ ...v, etapes, dep: v.dep.toUpperCase().trim(), arr: v.arr.toUpperCase().trim(), immat: v.immat.toUpperCase().trim(), affectation: (v.affectation || '').trim() });
-    if (out.immat && out.typeCode && !get('aeronefs', out.immat)) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
+    const connu = out.immat ? get<Aeronef>('aeronefs', out.immat) : undefined;
+    if (connu && connu.typeCode && out.typeCode !== connu.typeCode) out.typeCode = connu.typeCode;
+    if (out.immat && out.typeCode && !connu) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
     await saveWithJournal('vols', out);
     if (suite) {
       modele = { date: out.date, dep: out.arr, immat: out.immat, typeCode: out.typeCode, categorie: out.categorie, regime: out.regime, affectation: out.affectation, cdb: out.cdb, depTime: '', arrTime: '' };
@@ -234,16 +237,19 @@ export function FormVol({ id }: { id: string }) {
 
       <Card title="Aéronef">
         <div class="grid">
-          <Field label="Immatriculation">
-            <input list="immats" value={v.immat} autoCapitalize="characters" onChange={(e) => choisirImmat((e.target as HTMLInputElement).value)} />
-            <datalist id="immats">{aeronefs.map((a) => <option value={a.id}>{a.typeCode}</option>)}</datalist>
+          <Field label="Immatriculation / numéro" wide>
+            <ChoixImmat valeur={v.immat} typeCode={v.typeCode} aeronefs={aeronefs} onChoisir={choisirImmat} />
           </Field>
-          <Field label="Type">
+          <Field label="Type" hint={avionConnu ? `lié à ${v.immat} (une immatriculation = un seul appareil)` : undefined}>
+            {avionConnu ? (
+              <select value={v.typeCode} disabled><option value={v.typeCode}>{v.typeCode}</option></select>
+            ) : (
             <select value={v.typeCode} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; if (x === '__new') { setNouveauType(true); (e.target as HTMLSelectElement).value = v.typeCode; } else choisirType(x); }}>
               <option value="">—</option>
               {types.map((t) => <option value={t.id}>{t.id}{t.modele && t.modele !== t.id ? ` (${t.constructeur} ${t.modele})` : ''}</option>)}
               <option value="__new">+ Nouveau type…</option>
             </select>
+            )}
           </Field>
           <Field label="Catégorie"><Select value={v.categorie} options={CATEGORIES} onChange={(c: Categorie) => maj(c === 'ulm' ? { categorie: c, regime: 'national' } : { categorie: c, regime: v.regime === 'national' ? 'civil' : v.regime })} /></Field>
           {/* ULM classe 3 = régime national : une seule notion, pas de choix à faire */}
@@ -471,15 +477,32 @@ function Approches({ v, set }: { v: { approches: Approche[]; regime: Vol['regime
 
 export function NouveauType({ onDone }: { onDone: (code?: string) => void }) {
   const [t, setT] = useState<TypeAvion>({ id: '', updatedAt: 0, constructeur: '', modele: '', variante: '', categorie: 'avion', moteurs: 'SE', equipage: 'SP', turbine: false, regimeDefaut: 'civil', classe: 'SEP(T)', tw: false, rg: false, vp: false, slpc: false });
-  const s = (p: Partial<TypeAvion>) => setT({ ...t, ...p });
+  const s = (p: Partial<TypeAvion>) => { setT({ ...t, ...p }); setProche(''); setForcer(false); };
+  const [proche, setProche] = useState('');
+  const [forcer, setForcer] = useState(false);
   return (
     <div class="subform">
       <h3>Nouveau type d'aéronef</h3>
       <TypeFields t={t} s={s} nouveau />
       <div class="row">
         <button class="btn" onClick={() => onDone()}>Annuler</button>
-        <button class="btn primary" onClick={async () => { if (!t.id.trim()) return; const id = t.id.trim().toUpperCase(); await put('types', { ...t, id }); onDone(id); }}>Créer</button>
+        <button class="btn primary" onClick={async () => {
+          if (!t.id.trim()) return;
+          const id = t.id.trim().toUpperCase();
+          const proche = !forcer && proches(id, list<TypeAvion>('types').map((x) => x.id))[0];
+          if (proche) return setProche(proche);
+          await put('types', { ...t, id }); onDone(id);
+        }}>Créer</button>
       </div>
+      {proche && (
+        <div class="warn">
+          « {t.id.trim().toUpperCase()} » ressemble au type existant <b>{proche}</b>.
+          <div class="row wrap">
+            <button class="btn small primary" onClick={() => onDone(proche)}>Utiliser {proche}</button>
+            <button class="btn small" onClick={() => { setForcer(true); setProche(''); }}>Créer quand même « {t.id.trim().toUpperCase()} »</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -553,4 +576,89 @@ function affectationsPour(militaire: boolean): string[] {
     if (a && !['Vol à voile', 'Aviation générale'].includes(a) && !(militaire ? false : estAffMilitaire(a)) && ((x.regime === 'militaire') === militaire || (militaire && estAffMilitaire(a)))) s.add(a);
   }
   return [...s].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
+// Comparaison d'immatriculations / de types sans tirets, espaces ni casse (F-HUPE = FHUPE = f hupe)
+export const norm = (x: string) => (x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+/** Éléments existants proches de x : identiques sans tirets/espaces, une lettre d'écart, ou l'un contenu dans l'autre. */
+export function proches(x: string, liste: string[]): string[] {
+  const n = norm(x);
+  if (!n) return [];
+  return liste
+    .filter((y) => y !== x)
+    .map((y) => ({ y, m: norm(y) }))
+    // les numéros seuls (ex. 90, 103) ne sont comparés qu'à l'identique : 103 et 105 sont deux appareils différents
+    .filter(({ m }) => m === n || (!/^\d+$/.test(n) && !/^\d+$/.test(m) && Math.min(m.length, n.length) >= 3 && (distance(m, n) <= 1 || m.includes(n) || n.includes(m))))
+    .sort((a, b) => distance(a.m, n) - distance(b.m, n))
+    .map(({ y }) => y);
+}
+
+/**
+ * Immatriculation : liste déroulante des appareils connus (filtrée sur le type choisi tant qu'aucun appareil n'est choisi),
+ * ou saisie d'une nouvelle immatriculation avec alerte si elle ressemble à une existante.
+ */
+function ChoixImmat({ valeur, typeCode, aeronefs, onChoisir }: { valeur: string; typeCode: string; aeronefs: Aeronef[]; onChoisir: (im: string) => void }) {
+  const ids = aeronefs.map((a) => a.id);
+  const connu = !valeur || ids.includes(valeur);
+  const [saisie, setSaisie] = useState(!connu);
+  const [txt, setTxt] = useState(connu ? '' : valeur);
+  const [alerte, setAlerte] = useState<string[]>([]);
+  const filtreType = !valeur && typeCode ? typeCode : '';
+  const visibles = aeronefs.filter((a) => !filtreType || a.typeCode === filtreType);
+  const parType = new Map<string, Aeronef[]>();
+  for (const a of visibles.sort((x, y) => x.typeCode.localeCompare(y.typeCode) || x.id.localeCompare(y.id, 'fr', { numeric: true }))) {
+    if (!parType.has(a.typeCode)) parType.set(a.typeCode, []);
+    parType.get(a.typeCode)!.push(a);
+  }
+  function valider(x: string, forcer = false) {
+    const im = x.toUpperCase().trim();
+    if (!im) return;
+    if (ids.includes(im)) { setSaisie(false); setAlerte([]); return onChoisir(im); }
+    const p = forcer ? [] : proches(im, ids);
+    if (p.length) return setAlerte(p.slice(0, 3));
+    setAlerte([]);
+    onChoisir(im);
+  }
+  if (saisie)
+    return (
+      <div>
+        <div class="row">
+          <input value={txt} autoFocus autoCapitalize="characters" placeholder="ex. F-HUPE ou 90" onInput={(e) => { setTxt((e.target as HTMLInputElement).value); setAlerte([]); }}
+            onKeyDown={(e) => e.key === 'Enter' && valider(txt)} onBlur={() => valider(txt)} />
+          <button type="button" class="btn small" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSaisie(false); setAlerte([]); setTxt(''); if (!ids.includes(valeur)) onChoisir(''); }}>Liste</button>
+        </div>
+        {alerte.length > 0 && (
+          <div class="warn">
+            « {txt.toUpperCase().trim()} » ressemble à {alerte.length > 1 ? 'des appareils existants' : 'un appareil existant'} :
+            <div class="row wrap">
+              {alerte.map((a) => (
+                <button type="button" class="btn small primary" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSaisie(false); setAlerte([]); setTxt(''); onChoisir(a); }}>
+                  Choisir {a} ({aeronefs.find((x) => x.id === a)?.typeCode})
+                </button>
+              ))}
+              <button type="button" class="btn small" onMouseDown={(e) => e.preventDefault()} onClick={() => valider(txt, true)}>Créer « {txt.toUpperCase().trim()} » et l'ajouter à la liste</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  return (
+    <select value={valeur} onChange={(e) => {
+      const x = (e.target as HTMLSelectElement).value;
+      if (x === '__nouvelle') { setSaisie(true); setTxt(''); } else onChoisir(x);
+    }}>
+      <option value="">{filtreType ? `— Appareils ${filtreType} —` : '—'}</option>
+      {[...parType.entries()].map(([t, l]) => (
+        <optgroup label={t}>{l.map((a) => <option value={a.id}>{a.id}{a.exploitant ? ` · ${a.exploitant}` : ''}</option>)}</optgroup>
+      ))}
+      <option value="__nouvelle">+ Nouvelle immatriculation…</option>
+    </select>
+  );
 }
