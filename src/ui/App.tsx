@@ -123,7 +123,23 @@ function Plus() {
         <a href="#/reglages/sync"><span class="ic">⇅</span>Synchronisation<span class="chev">›</span></a>
         <a href="#/plus" onClick={(e) => { e.preventDefault(); setTheme(themeSuivant()); setS((x) => x + 1); }}><span class="ic">☾</span>Passer en {THEMES[themeSuivant()].split(' (')[0].toLowerCase()}<span class="chev">›</span></a>
       </div>
+      <Version />
     </div>
   );
 }
 export { go };
+
+/** Version publiée (date de construction) + vérification des mises à jour (utile sur iPhone, où l'app garde l'ancienne version en cache) */
+export function Version() {
+  const [msg, setMsg] = useState('');
+  return (
+    <p class="hint version">
+      Version du {__APP_VERSION__} UTC{' · '}
+      <button class="link" onClick={async () => {
+        setMsg('Recherche…');
+        try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch { /* hors ligne */ }
+        setMsg('Rechargement…'); setTimeout(() => location.reload(), 600);
+      }}>Chercher une mise à jour</button>{msg && ' · ' + msg}
+    </p>
+  );
+}

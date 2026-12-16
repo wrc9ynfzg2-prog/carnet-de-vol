@@ -4,6 +4,7 @@ import { Card, Field, Toggle, HmInput, Select, go } from './kit';
 import { reglages, put, putMany, list, get, remove, clearAll } from '../store';
 import { Reglages as R, Vol, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, REGIMES, Categorie, Regime, newId, hm, dateFr } from '../model';
 import { TypeFields, proches } from './FormVol';
+import { Version } from './App';
 import { importerJson } from '../sauvegarde';
 import { etat, onSync, connexion, motDePasseOublie, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
 
@@ -26,7 +27,7 @@ export function Reglages({ section }: { section?: string }) {
       <div class="page">
         <h1>Réglages</h1>
         <div class="menu">{SECTIONS.map(([k, l]) => <a href={'#/reglages/' + k}>{l}<span class="chev">›</span></a>)}</div>
-        <p class="hint">Version {__APP_VERSION__}</p>
+        <Version />
       </div>
     );
   const titre = SECTIONS.find((s) => s[0] === section)?.[1] || '';

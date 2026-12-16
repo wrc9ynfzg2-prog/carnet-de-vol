@@ -53,7 +53,6 @@ export function FormVol({ id }: { id: string }) {
 
   const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
   const aeronefs = list<Aeronef>('aeronefs');
-  const avionConnu = !!v.immat && !!get<Aeronef>('aeronefs', v.immat);
   // Affectations déjà utilisées, selon le régime : un vol civil ou ULM ne propose pas les affectations militaires (28F, 24F, CEFAé, phases…).
   // Une nouvelle affectation tapée est retenue dès que le vol est enregistré.
   const affectations = affectationsPour(v.regime === 'militaire');
@@ -101,7 +100,10 @@ export function FormVol({ id }: { id: string }) {
   }
   function choisirType(code: string) {
     const t = get<TypeAvion>('types', code);
-    maj(t ? { typeCode: code, categorie: t.categorie, regime: t.regimeDefaut } : { typeCode: code });
+    // une immatriculation = un seul appareil : si l'appareil choisi est d'un autre type, on le retire
+    const a = v.immat ? get<Aeronef>('aeronefs', v.immat) : undefined;
+    const vider = a && a.typeCode !== code ? { immat: '' } : {};
+    maj(t ? { typeCode: code, categorie: t.categorie, regime: t.regimeDefaut, ...vider } : { typeCode: code, ...vider });
   }
   function setFn(m: Fonction | 'split') {
     setFnMode(m);
@@ -237,19 +239,15 @@ export function FormVol({ id }: { id: string }) {
 
       <Card title="Aéronef">
         <div class="grid">
-          <Field label="Immatriculation / numéro" wide>
-            <ChoixImmat valeur={v.immat} typeCode={v.typeCode} aeronefs={aeronefs} onChoisir={choisirImmat} />
-          </Field>
-          <Field label="Type" hint={avionConnu ? `lié à ${v.immat} (une immatriculation = un seul appareil)` : undefined}>
-            {avionConnu ? (
-              <select value={v.typeCode} disabled><option value={v.typeCode}>{v.typeCode}</option></select>
-            ) : (
+          <Field label="Type d'appareil" hint={v.immat && get<Aeronef>('aeronefs', v.immat) ? 'changer de type vide l\'immatriculation' : undefined}>
             <select value={v.typeCode} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; if (x === '__new') { setNouveauType(true); (e.target as HTMLSelectElement).value = v.typeCode; } else choisirType(x); }}>
               <option value="">—</option>
               {types.map((t) => <option value={t.id}>{t.id}{t.modele && t.modele !== t.id ? ` (${t.constructeur} ${t.modele})` : ''}</option>)}
               <option value="__new">+ Nouveau type…</option>
             </select>
-            )}
+          </Field>
+          <Field label="Immatriculation / numéro">
+            <ChoixImmat valeur={v.immat} typeCode={v.typeCode} aeronefs={aeronefs} onChoisir={choisirImmat} />
           </Field>
           <Field label="Catégorie"><Select value={v.categorie} options={CATEGORIES} onChange={(c: Categorie) => maj(c === 'ulm' ? { categorie: c, regime: 'national' } : { categorie: c, regime: v.regime === 'national' ? 'civil' : v.regime })} /></Field>
           {/* ULM classe 3 = régime national : une seule notion, pas de choix à faire */}
@@ -610,7 +608,7 @@ function ChoixImmat({ valeur, typeCode, aeronefs, onChoisir }: { valeur: string;
   const [saisie, setSaisie] = useState(!connu);
   const [txt, setTxt] = useState(connu ? '' : valeur);
   const [alerte, setAlerte] = useState<string[]>([]);
-  const filtreType = !valeur && typeCode ? typeCode : '';
+  const filtreType = typeCode || '';
   const visibles = aeronefs.filter((a) => !filtreType || a.typeCode === filtreType);
   const parType = new Map<string, Aeronef[]>();
   for (const a of visibles.sort((x, y) => x.typeCode.localeCompare(y.typeCode) || x.id.localeCompare(y.id, 'fr', { numeric: true }))) {
@@ -654,7 +652,7 @@ function ChoixImmat({ valeur, typeCode, aeronefs, onChoisir }: { valeur: string;
       const x = (e.target as HTMLSelectElement).value;
       if (x === '__nouvelle') { setSaisie(true); setTxt(''); } else onChoisir(x);
     }}>
-      <option value="">{filtreType ? `— Appareils ${filtreType} —` : '—'}</option>
+      <option value="">{filtreType ? `— ${filtreType} : choisir —` : '— choisir —'}</option>
       {[...parType.entries()].map(([t, l]) => (
         <optgroup label={t}>{l.map((a) => <option value={a.id}>{a.id}{a.exploitant ? ` · ${a.exploitant}` : ''}</option>)}</optgroup>
       ))}
