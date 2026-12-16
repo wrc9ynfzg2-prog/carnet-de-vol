@@ -12,6 +12,7 @@ export interface Alerte {
   titre: string;
   detail: string;
   echeance?: string;
+  periodeMois?: number; // EQA/EPA : périodicité de l'action
   progres?: { label: string; fait: number; requis: number; fmt?: 'hm' }[];
 }
 
@@ -202,7 +203,7 @@ export function alertesMarine(j = today()): Alerte[] {
       id: a.id, groupe: a.famille, unite: a.unite, niveau,
       titre: a.libelle,
       detail: (a.id === 'eqa-att' ? attNuitMois(j) : '') + (a.id === 'epa-ifretr' && diagEtranger(derniere) ? diagEtranger(derniere) + ' · ' : '') + (derniere ? `${a.compteur ? 'Acquis' : 'Fait'} le ${dateFr(derniere)}, valable jusqu'au ${dateFr(echeance!)}` : a.compteur ? 'Pas encore acquis' : 'Jamais enregistré') + ` · périodicité ${a.mois(p, j)} mois` + (a.nature === 'SOL' ? ' · sol' : '') + (compte ? ` · ${compte}` : ''),
-      echeance,
+      echeance, periodeMois: a.mois(p, j),
     });
   }
   return out;
