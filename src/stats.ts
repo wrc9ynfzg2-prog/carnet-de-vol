@@ -1,5 +1,5 @@
 // Totaux et statistiques : toujours recalculés depuis les vols (jamais stockés), plus les reports papier.
-import { Vol, Report, Seance, TypeAvion, Categorie, Regime, CATEGORIES, REGIMES, picEasa } from './model';
+import { Vol, Report, Seance, TypeAvion, Categorie, Regime, CATEGORIES, REGIMES, picEasa, immatTexte } from './model';
 import { list, get } from './store';
 
 export interface Filtre {
@@ -153,7 +153,7 @@ export function cle(v: Vol, d: Dimension): string {
     case 'categorie': return CATEGORIES[v.categorie];
     case 'regime': return civilAussi(v) ? 'Militaire + civil (QT civile)' : v.regime === 'national' ? 'ULM' : REGIMES[v.regime];
     case 'typeCode': return v.typeCode || '—';
-    case 'immat': return v.immat || '—';
+    case 'immat': return immatTexte(v);
     case 'affectation': return v.affectation || '—';
     case 'annee': return v.date ? v.date.slice(0, 4) : 'sans date';
     case 'mois': return v.date ? v.date.slice(0, 7) : 'sans date';

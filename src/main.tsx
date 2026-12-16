@@ -137,6 +137,13 @@ async function migrations() {
     if (av.length) await putMany('aeronefs', av);
     localStorage.setItem('migr-ariege', '1');
   }
+  // Janus B de LFRP (03/08/2020) : immatriculation F-CHVU retrouvée (pilote, 2026-12-16)
+  if (!localStorage.getItem('migr-chvu') && list<Vol>('vols').length) {
+    const vs = list<Vol>('vols').filter((v) => v.typeCode === 'JANUS B' && !v.immat).map((v) => ({ ...v, immat: 'F-CHVU' }));
+    if (vs.length) await putMany('vols', vs);
+    if (vs.length && !get('aeronefs', 'F-CHVU')) await put('aeronefs', { id: 'F-CHVU', updatedAt: Date.now(), typeCode: 'JANUS B', exploitant: '' } as Aeronef);
+    localStorage.setItem('migr-chvu', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))

@@ -358,3 +358,6 @@ export function endOfMonth(d: string): string {
 export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
 }
+
+// Immatriculation à afficher : « immat. inconnue » quand elle n'a pas été retrouvée (pilote, 2026-12-16)
+export const immatTexte = (v: { immat?: string }) => v.immat || 'immat. inconnue';
