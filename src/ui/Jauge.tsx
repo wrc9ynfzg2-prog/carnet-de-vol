@@ -8,16 +8,19 @@ const C = 2 * Math.PI * R;
 
 // Règle du pilote (2026-12-16) : situation au dernier jour du mois en cours.
 // % = actions encore valables à la fin du mois ; 0 % : cercle vide, inscriptions rouges ; 1-99 % : orange ; 100 % : vert.
-// Vert rayé d'orange : 100 % et une action de périodicité > 1 mois expire à la fin du mois suivant.
+// Une action non mensuelle qui expire fin du mois en cours reste « valable » (pas orange).
+// Vert rayé d'orange : 100 % et une action de périodicité > 1 mois expire d'ici la fin du mois suivant.
 // Orange rayé de rouge : au moins une action déjà expirée (le vol peut être restreint, voire interdit).
 export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) {
   const j = today();
   const n = alertes.length;
-  const ok = alertes.filter((a) => a.niveau === 'vert').length;
+  // Une action qui expire le dernier jour du mois en cours ne compte « à faire » que si elle est mensuelle (pilote, 2026-12-16)
+  const mensuelle = (a: Alerte) => (a.periodeMois || 0) <= 1;
+  const ok = alertes.filter((a) => a.niveau === 'vert' || (a.niveau === 'orange' && !mensuelle(a))).length;
   const expirees = alertes.filter((a) => a.niveau === 'rouge').length;
   const reste = n - ok;
   const finSuivant = endOfMonth(addMonths(j, 1));
-  const bientot = alertes.filter((a) => a.niveau === 'vert' && (a.periodeMois || 0) > 1 && a.echeance && a.echeance <= finSuivant).length;
+  const bientot = alertes.filter((a) => a.niveau !== 'rouge' && !mensuelle(a) && a.echeance && a.echeance <= finSuivant).length;
   const pc = n ? Math.floor((ok / n) * 100) : 0;
   const [affiche, setAffiche] = useState(0);
   useEffect(() => {
@@ -27,7 +30,8 @@ export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) 
   const couleur = n && pc === 100 ? 'var(--vert)' : pc === 0 ? 'var(--rouge)' : 'var(--orange)';
   const rayure = pc === 100 && bientot ? 'var(--orange)' : pc > 0 && expirees ? 'var(--rouge)' : '';
   const motif = 'raye-' + titre.replace(/\W/g, '');
-  const mois = new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+  const nomMois = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+  const mois = nomMois(j), moisSuivant = nomMois(finSuivant);
   return (
     <div class="jauge">
       <svg viewBox="0 0 130 130">
@@ -57,7 +61,7 @@ export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) 
       <div class="jd">
         {n ? `${ok} sur ${n} valables fin ${mois}` : 'aucune échéance suivie'}
         {expirees ? ` · ${expirees} expirée${expirees > 1 ? 's' : ''}` : ''}
-        {pc === 100 && bientot ? ` · ${bientot} à refaire le mois prochain` : ''}
+        {pc === 100 && bientot ? ` · ${bientot} expire${bientot > 1 ? 'nt' : ''} d'ici fin ${moisSuivant}` : ''}
       </div>
     </div>
   );
