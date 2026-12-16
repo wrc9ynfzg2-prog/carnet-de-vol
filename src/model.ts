@@ -116,6 +116,7 @@ export interface Vol extends Base {
   tagNuit?: number; // touchers de nuit
   rdg?: number; // remises de gaz
   remorques: number; // planeurs remorqués par moi
+  controleNorme?: boolean; // vol de contrôle NC (norme A perdue, Marine)
   lancement: string; // planeur : treuil, remorqué, autonome
   nbLancements: number;
   escales?: string[]; // terrains intermédiaires, moteurs tournants (codes OACI), tenus à jour depuis etapes

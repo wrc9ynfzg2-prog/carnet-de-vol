@@ -38,7 +38,7 @@ export function FormVol({ id }: { id: string }) {
   const [fnMode, setFnMode] = useState<Fonction | 'split'>(() => (fnActives.length === 0 ? 'pic' : fnActives.length === 1 && v.fn[fnActives[0]] === v.total ? fnActives[0] : 'split'));
   // Nuit/jour recalculés à chaque changement d'heures, de date ou de terrains, sauf si le pilote les a modifiés à la main.
   const [autoNuit, setAutoNuit] = useState(true);
-  const [plus, setPlus] = useState(false);
+  const [plus, setPlus] = useState(!!v.controleNorme);
   const [nouveauType, setNouveauType] = useState(false);
   const [msg, setMsg] = useState('');
   const large = useMedia('(min-width: 700px)');
@@ -315,6 +315,7 @@ export function FormVol({ id }: { id: string }) {
             <Field label="Planeurs remorqués"><NumInput value={v.remorques} onChange={(n) => maj({ remorques: n })} /></Field>
             <Field label="Mode de lancement (planeur)"><Select value={v.lancement} vide="—" options={['Remorqué', 'Treuil', 'Autonome', 'Sandow']} onChange={(s) => maj({ lancement: s })} /></Field>
             <Field label="Lancements"><NumInput value={v.nbLancements} onChange={(n) => maj({ nbLancements: n })} /></Field>
+            <div class="field"><span class="lbl">Norme A</span><Toggle value={!!v.controleNorme} label="Vol de contrôle NC" onChange={(b) => maj({ controleNorme: b })} /></div>
             <Field label="Nature du vol"><Select value={v.nature} vide="—" options={['Instruction', 'Privé', 'Contrôle', 'Mission', 'Entraînement', 'Remorquage', 'Convoyage']} onChange={(s) => maj({ nature: s })} /></Field>
           </div>
         )}

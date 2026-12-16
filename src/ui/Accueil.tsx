@@ -67,7 +67,7 @@ export function Accueil() {
     <div class={'jauges petit' + (nA ? ' acc-trois' : '')}>
       <a class="jauge-lien" href="#/echeances/eqa"><Jauge titre="EQA" alertes={marineToutes.filter((a) => a.groupe === 'EQA')} /></a>
       <a class="jauge-lien" href="#/echeances/epa"><Jauge titre="EPA" alertes={marineToutes.filter((a) => a.groupe === 'EPA')} /></a>
-      {nA && <a class="jauge-lien" href="#/echeances/norme"><JaugeNormeA total={nA.total} nuit={nA.nuit} objTotal={nA.objTotal} objNuit={nA.objNuit} compact /></a>}
+      {nA && <a class="jauge-lien" href="#/echeances/norme"><JaugeNormeA total={nA.total} nuit={nA.nuit} objTotal={nA.objTotal} objNuit={nA.objNuit} etatTotal={nA.etatTotal} etatNuit={nA.etatNuit} compact /></a>}
     </div>
   );
   const parCat = (c: Categorie[]) => cats.filter((x) => c.includes(x.c));

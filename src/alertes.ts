@@ -262,7 +262,45 @@ export function normeA(j = today()) {
   // Heures qui sortiront de la fenêtre dans les 30 prochains jours
   const sortie = addDays(debut, 30);
   const partent = vols.filter((v) => v.date <= sortie);
-  return { debut, total, nuit, objTotal: 70, objNuit: 4, sortTotal: partent.reduce((a, v) => a + v.total, 0), sortNuit: partent.reduce((a, v) => a + v.nuit, 0) };
+  const tous = list<Vol>('vols').filter((v) => v.date && v.regime === 'militaire');
+  const controles = list<Vol>('vols').filter((v) => v.date && v.controleNorme).map((v) => v.date).sort();
+  const val = (k: 'total' | 'nuit') => (d: string) => { const du = addMonths(d, -4); return tous.reduce((a, v) => (v.date > du && v.date <= d ? a + v[k] : a), 0); };
+  return {
+    debut, total, nuit, objTotal: 70, objNuit: 4, sortTotal: partent.reduce((a, v) => a + v.total, 0), sortNuit: partent.reduce((a, v) => a + v.nuit, 0),
+    etatTotal: etatNorme(j, val('total'), 70 * 60, controles), etatNuit: etatNorme(j, val('nuit'), 4 * 60, controles),
+  };
+}
+
+// Règle du pilote (2026-12-16) : la norme compte à la fin de chaque mois civil (4 mois glissants, J+N et nuit séparément).
+// Pas atteinte à une fin de mois : vol interdit, vol de contrôle NC nécessaire. Après le contrôle, la norme doit être
+// retrouvée (n'importe quel jour, 4 mois glissants) avant la fin du 2e mois qui suit, sinon elle est de nouveau perdue.
+export const DEBUT_NORME = '2026-11-30';
+export interface EtatNorme { etat: 'ok' | 'perdue' | 'controle'; depuis?: string; fin?: string; controle?: string }
+export function etatNorme(j: string, val: (d: string) => number, obj: number, controles: string[]): EtatNorme {
+  const finsMois: string[] = [];
+  for (let e = DEBUT_NORME; e < j; e = endOfMonth(addMonths(e.slice(0, 8) + '01', 1))) finsMois.push(e);
+  let st: EtatNorme = { etat: 'ok' };
+  let curseur = '';
+  for (let garde = 0; garde < 1000; garde++) {
+    if (st.etat === 'ok') {
+      const e = finsMois.find((x) => x > curseur);
+      if (!e) break;
+      curseur = e;
+      if (val(e) < obj) st = { etat: 'perdue', depuis: e };
+    } else if (st.etat === 'perdue') {
+      const c = controles.find((x) => x > st.depuis! && x <= j);
+      if (!c) break;
+      st = { etat: 'controle', controle: c, fin: endOfMonth(addMonths(c, 2)) };
+    } else {
+      const lim = st.fin! < j ? st.fin! : j;
+      let retrouvee = '';
+      for (let d = st.controle!; d <= lim; d = addDays(d, 1)) if (val(d) >= obj) { retrouvee = d; break; }
+      if (retrouvee) { st = { etat: 'ok' }; curseur = retrouvee; continue; }
+      if (st.fin! < j) { st = { etat: 'perdue', depuis: st.fin }; curseur = st.depuis!; continue; }
+      break;
+    }
+  }
+  return st;
 }
 
 // Un TAG (toucher) compte comme un atterrissage et un décollage, de jour ou de nuit selon la saisie.
@@ -293,10 +331,12 @@ export function alertesExperience(j = today()): Alerte[] {
   if (reglages().profilMarine.actif) {
     const n = normeA(j);
     const okT = n.total >= n.objTotal * 60, okN = n.nuit >= n.objNuit * 60;
+    const perdue = n.etatTotal.etat === 'perdue' || n.etatNuit.etat === 'perdue';
+    const ctrl = [n.etatTotal, n.etatNuit].find((e) => e.etat === 'controle');
     out.push({
-      id: 'normeA', groupe: 'Norme A', niveau: okT && okN ? 'vert' : 'rouge',
-      titre: 'Norme A : 70 h dont 4 h de nuit sur 4 mois glissants',
-      detail: `Depuis le ${dateFr(addDays(n.debut, 1))} : ${hm(n.total, '0:00')} dont ${hm(n.nuit, '0:00')} de nuit (vols militaires).` + (n.sortTotal ? ` ${hm(n.sortTotal, '0:00')} dont ${hm(n.sortNuit, '0:00')} de nuit sortiront de la fenêtre d'ici 30 jours.` : ''),
+      id: 'normeA', groupe: 'Norme A', niveau: perdue ? 'rouge' : ctrl ? 'orange' : okT && okN ? 'vert' : 'rouge',
+      titre: perdue ? 'Norme A perdue : vol interdit, contrôle nécessaire' : 'Norme A : 70 h dont 4 h de nuit sur 4 mois glissants',
+      detail: (ctrl ? `Contrôle fait le ${dateFr(ctrl.controle!)} : norme à retrouver avant le ${dateFr(ctrl.fin!)}. ` : '') + `Depuis le ${dateFr(addDays(n.debut, 1))} : ${hm(n.total, '0:00')} dont ${hm(n.nuit, '0:00')} de nuit (vols militaires).` + (n.sortTotal ? ` ${hm(n.sortTotal, '0:00')} dont ${hm(n.sortNuit, '0:00')} de nuit sortiront de la fenêtre d'ici 30 jours.` : ''),
       progres: [{ label: 'Heures', fait: n.total, requis: n.objTotal * 60, fmt: 'hm' }, { label: 'Dont nuit', fait: n.nuit, requis: n.objNuit * 60, fmt: 'hm' }],
     });
   }

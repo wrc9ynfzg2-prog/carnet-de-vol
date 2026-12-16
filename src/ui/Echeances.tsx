@@ -85,7 +85,7 @@ export function Echeances({ cible }: { cible?: string } = {}) {
         <>
         {reg.profilMarine.actif && (() => { const n = normeA(); return (
           <div class="jauges un">
-            <JaugeNormeA total={n.total} nuit={n.nuit} objTotal={n.objTotal} objNuit={n.objNuit} />
+            <JaugeNormeA total={n.total} nuit={n.nuit} objTotal={n.objTotal} objNuit={n.objNuit} etatTotal={n.etatTotal} etatNuit={n.etatNuit} />
           </div>
         ); })()}
         {reg.profilMarine.actif && <div class="jauges trois">
