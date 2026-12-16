@@ -64,10 +64,11 @@ export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) 
 }
 
 // Jauge des heures restantes avant une limite (100 h/mois, 250 h/trimestre, 700 h/an).
-// L'anneau montre la part encore disponible : plein = rien volé, vide = limite atteinte.
+// L'anneau se remplit avec les heures effectuées : plein = limite atteinte.
 export function JaugeHeures({ titre, periode, vol, limite }: { titre: string; periode: string; vol: number; limite: number }) {
   const reste = limite * 60 - vol;
-  const pc = Math.max(0, Math.min(100, (reste / (limite * 60)) * 100));
+  // L'anneau se remplit avec les heures effectuées (plein = limite atteinte), demande du pilote 2026-12-16
+  const pc = Math.max(0, Math.min(100, (vol / (limite * 60)) * 100));
   const [affiche, setAffiche] = useState(0);
   useEffect(() => {
     const t = setTimeout(() => setAffiche(pc), 60);
