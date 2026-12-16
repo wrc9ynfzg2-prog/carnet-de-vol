@@ -125,6 +125,18 @@ async function migrations() {
     for (const a of autres) await remove('aeronefs', a.id);
     localStorage.setItem('migr-fhupe', '1');
   }
+  // Planeurs et motoplaneurs : Aéroclub de l'Ariège, sauf F-CIHJ, F-CGOB, F-CGSH, F-CGSL, F-CKBC, F-CGYA, F-CIOL (pilote, 2026-12-16)
+  if (!localStorage.getItem('migr-ariege') && list<Vol>('vols').length) {
+    const CLUB = 'Aéroclub de l\'Ariège';
+    const SAUF = ['F-CIHJ', 'F-CGOB', 'F-CGSH', 'F-CGSL', 'F-CKBC', 'F-CGYA', 'F-CIOL'];
+    const club = (immat: string) => !!immat && !SAUF.includes(immat.toUpperCase());
+    const vs = list<Vol>('vols').filter((v) => (v.categorie === 'planeur' || v.categorie === 'tmg') && club(v.immat) && !v.affectation).map((v) => ({ ...v, affectation: CLUB }));
+    if (vs.length) await putMany('vols', vs);
+    const glid = new Set(list<TypeAvion>('types').filter((t) => t.categorie === 'planeur' || t.categorie === 'tmg').map((t) => t.id));
+    const av = list<Aeronef>('aeronefs').filter((a) => glid.has(a.typeCode) && club(a.id) && !a.exploitant).map((a) => ({ ...a, exploitant: CLUB }));
+    if (av.length) await putMany('aeronefs', av);
+    localStorage.setItem('migr-ariege', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))
