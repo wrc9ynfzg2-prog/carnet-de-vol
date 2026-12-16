@@ -16,13 +16,24 @@ export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) 
     return () => clearTimeout(t);
   }, [pc]);
   const couleur = pc >= 90 ? 'var(--vert)' : pc >= 60 ? 'var(--orange)' : 'var(--rouge)';
+  // Vert rayé d'orange : tout est à jour mais au moins une action passe en orange (pilote, 2026-12-16)
+  const raye = pc >= 90 && bientot > 0;
+  const motif = 'raye-' + titre.replace(/\W/g, '');
   return (
     <div class="jauge">
       <svg viewBox="0 0 130 130">
+        {raye && (
+          <defs>
+            <pattern id={motif} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="10" height="10" fill="var(--vert)" />
+              <rect width="4" height="10" fill="var(--orange)" />
+            </pattern>
+          </defs>
+        )}
         <circle cx="65" cy="65" r={R} class="fond" />
         <circle
           cx="65" cy="65" r={R} class="valeur"
-          style={{ stroke: couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
+          style={{ stroke: raye ? `url(#${motif})` : couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
           transform="rotate(-90 65 65)"
         />
         <text x="65" y="66" class="val" style={{ fill: couleur }}>{n ? `${pc} %` : '—'}</text>
@@ -94,7 +105,7 @@ export function JaugeObjectif({ titre, fait, objectif, detail }: { titre: string
 }
 
 // Norme A : anneau extérieur = heures jour + nuit (70 h), anneau intérieur = nuit (4 h)
-export function JaugeNormeA({ total, nuit, objTotal, objNuit }: { total: number; nuit: number; objTotal: number; objNuit: number }) {
+export function JaugeNormeA({ total, nuit, objTotal, objNuit, compact }: { total: number; nuit: number; objTotal: number; objNuit: number; compact?: boolean }) {
   const R2 = 36, C2 = 2 * Math.PI * R2;
   const pT = Math.min(100, (total / (objTotal * 60)) * 100), pN = Math.min(100, (nuit / (objNuit * 60)) * 100);
   const [a, setA] = useState([0, 0]);
@@ -114,7 +125,7 @@ export function JaugeNormeA({ total, nuit, objTotal, objNuit }: { total: number;
       </svg>
       <div class="jt">Norme A</div>
       <div class="jd">J+N : {h(total)} / {objTotal} h{rT ? ` (reste ${h(rT)})` : ' ✓'} · Nuit : {h(nuit)} / {objNuit} h{rN ? ` (reste ${h(rN)})` : ' ✓'}</div>
-      <div class="jd">Anneau extérieur J+N, intérieur nuit · au centre : heures restant à faire · 4 mois glissants</div>
+      {!compact && <div class="jd">Anneau extérieur J+N, intérieur nuit · au centre : heures restant à faire · 4 mois glissants</div>}
     </div>
   );
 }

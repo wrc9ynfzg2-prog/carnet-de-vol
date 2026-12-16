@@ -1,8 +1,8 @@
 import { Card, Pastille, Progres } from './kit';
-import { volsTries, list } from '../store';
+import { volsTries, list, reglages } from '../store';
 import { totaux, reportsActifs, ajouterReport, estCivil } from '../stats';
-import { toutesAlertes, alertesMarine } from '../alertes';
-import { Jauge } from './Jauge';
+import { toutesAlertes, alertesMarine, normeA } from '../alertes';
+import { Jauge, JaugeNormeA } from './Jauge';
 import { Categorie, hm, Seance, Vol, addMonths, today } from '../model';
 import type { Alerte } from '../alertes';
 import { LigneVol } from './ListeVols';
@@ -62,10 +62,12 @@ export function Accueil() {
       <div class="vlist">{derniers.slice(0, n).map((v) => <LigneVol v={v} />)}</div>
     </Card>
   );
+  const nA = reglages().profilMarine.actif ? normeA() : null;
   const jauges = marineToutes.length > 0 && (
-    <div class="jauges petit">
+    <div class={'jauges petit' + (nA ? ' acc-trois' : '')}>
       <a class="jauge-lien" href="#/echeances/eqa"><Jauge titre="EQA" alertes={marineToutes.filter((a) => a.groupe === 'EQA')} /></a>
       <a class="jauge-lien" href="#/echeances/epa"><Jauge titre="EPA" alertes={marineToutes.filter((a) => a.groupe === 'EPA')} /></a>
+      {nA && <a class="jauge-lien" href="#/echeances/norme"><JaugeNormeA total={nA.total} nuit={nA.nuit} objTotal={nA.objTotal} objNuit={nA.objNuit} compact /></a>}
     </div>
   );
   const parCat = (c: Categorie[]) => cats.filter((x) => c.includes(x.c));
@@ -89,7 +91,7 @@ export function Accueil() {
               </tbody>
             </table>
           </section>
-          {jauges && <Card title="EQA / EPA">{jauges}</Card>}
+          {jauges && <Card title={nA ? 'EQA / EPA / Norme A' : 'EQA / EPA'}>{jauges}</Card>}
         </div>
         <TableauDeBord marine={[]} />
         <div class="acc-deux">

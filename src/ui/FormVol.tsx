@@ -52,6 +52,7 @@ export function FormVol({ id }: { id: string }) {
   }, []);
 
   const types = list<TypeAvion>('types').sort((a, b) => a.id.localeCompare(b.id));
+  const typeChoisi = v.typeCode ? types.find((t) => t.id === v.typeCode && CATEGORIES[t.categorie]) : undefined;
   const aeronefs = list<Aeronef>('aeronefs');
   // Affectations déjà utilisées, selon le régime : un vol civil ou ULM ne propose pas les affectations militaires (28F, 24F, CEFAé, phases…).
   // Une nouvelle affectation tapée est retenue dès que le vol est enregistré.
@@ -242,14 +243,19 @@ export function FormVol({ id }: { id: string }) {
           <Field label="Type d'appareil" hint={v.immat && get<Aeronef>('aeronefs', v.immat) ? 'changer de type vide l\'immatriculation' : undefined}>
             <select value={v.typeCode} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; if (x === '__new') { setNouveauType(true); (e.target as HTMLSelectElement).value = v.typeCode; } else choisirType(x); }}>
               <option value="">—</option>
-              {types.map((t) => <option value={t.id}>{t.id}{t.modele && t.modele !== t.id ? ` (${t.constructeur} ${t.modele})` : ''}</option>)}
+              {(Object.keys(CATEGORIES) as Categorie[]).filter((c) => types.some((t) => t.categorie === c)).map((c) => (
+                <optgroup label={CATEGORIES[c]}>
+                  {types.filter((t) => t.categorie === c).map((t) => <option value={t.id}>{t.id}{t.modele && t.modele !== t.id ? ` (${t.constructeur} ${t.modele})` : ''}</option>)}
+                </optgroup>
+              ))}
               <option value="__new">+ Nouveau type…</option>
             </select>
           </Field>
           <Field label="Immatriculation / numéro">
             <ChoixImmat valeur={v.immat} typeCode={v.typeCode} aeronefs={aeronefs} onChoisir={choisirImmat} />
           </Field>
-          <Field label="Catégorie"><Select value={v.categorie} options={CATEGORIES} onChange={(c: Categorie) => maj(c === 'ulm' ? { categorie: c, regime: 'national' } : { categorie: c, regime: v.regime === 'national' ? 'civil' : v.regime })} /></Field>
+          {/* La catégorie suit le type : un Xingu est toujours un avion (pilote, 2026-12-16) */}
+          <Field label="Catégorie" hint={typeChoisi ? `fixée par le type ${typeChoisi.id}` : undefined}><Select value={v.categorie} options={typeChoisi ? { [typeChoisi.categorie]: CATEGORIES[typeChoisi.categorie], ...(v.categorie !== typeChoisi.categorie ? { [v.categorie]: CATEGORIES[v.categorie] } : {}) } : CATEGORIES} onChange={(c: Categorie) => maj(c === 'ulm' ? { categorie: c, regime: 'national' } : { categorie: c, regime: v.regime === 'national' ? 'civil' : v.regime })} /></Field>
           {/* ULM classe 3 = régime national : une seule notion, pas de choix à faire */}
           {v.categorie !== 'ulm' && <Field label="Régime"><Select value={v.regime} options={Object.fromEntries(Object.entries(REGIMES).filter(([k]) => k !== 'national'))} onChange={(r: Regime) => maj({ regime: r })} /></Field>}
           <Field label="Affectation / club">

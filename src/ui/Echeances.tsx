@@ -23,7 +23,7 @@ const parDate = (a: Alerte[]) => [...a].sort((x, y) => (x.echeance || '9999').lo
 export function Echeances({ cible }: { cible?: string } = {}) {
   // #/echeances/eqa ou #/echeances/epa : ouvre l'onglet EQA / EPA sur la bonne famille (cercles de l'accueil)
   const fam = cible === 'eqa' ? 'EQA' : cible === 'epa' ? 'EPA' : '';
-  const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>(fam ? 'marine' : 'qualifs');
+  const [onglet, setOnglet] = useState<'qualifs' | 'xp' | 'marine'>(fam ? 'marine' : cible === 'norme' ? 'xp' : 'qualifs');
   useEffect(() => {
     if (!fam) return;
     const t = setTimeout(() => document.getElementById('fam-' + fam)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);

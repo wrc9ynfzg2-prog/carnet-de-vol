@@ -303,6 +303,10 @@ select.mini { width: auto; min-height: 32px; padding: 3px 8px; font-size: 14px; 
   .acc-haut, .acc-deux { grid-template-columns: 1fr; }
 }
 .acc-haut .jauges.petit { border-bottom: none; margin: 0; padding-bottom: 0; }
+.jauges.petit.acc-trois { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.jauges.petit.acc-trois .jd { font-size: 11.5px; }
+@media (min-width: 820px) { .acc-haut:has(.acc-trois) { grid-template-columns: 1fr 1.2fr; } }
+.jauges.petit.acc-trois > * { min-width: 0; }
 
 /* ===== Thèmes : sombre (réglage ou appareil en mode sombre) et nuit rouge ===== */
 :root[data-theme="sombre"] { --bg: #0b1420; --card: #13202f; --ink: #e6edf3; --muted: #8b99a8; --line: #243447; --navy: #08111c; color-scheme: dark; }
