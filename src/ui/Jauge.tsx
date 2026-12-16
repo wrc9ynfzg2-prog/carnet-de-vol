@@ -22,20 +22,25 @@ export function Jauge({ titre, alertes }: { titre: string; alertes: Alerte[] }) 
   return (
     <div class="jauge">
       <svg viewBox="0 0 130 130">
-        {raye && (
-          <defs>
-            <pattern id={motif} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="10" height="10" fill="var(--vert)" />
-              <rect width="4" height="10" fill="var(--orange)" />
-            </pattern>
-          </defs>
-        )}
         <circle cx="65" cy="65" r={R} class="fond" />
         <circle
           cx="65" cy="65" r={R} class="valeur"
-          style={{ stroke: raye ? `url(#${motif})` : couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
+          style={{ stroke: couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
           transform="rotate(-90 65 65)"
         />
+        {raye && (
+          <>
+            <defs>
+              <mask id={motif} maskUnits="userSpaceOnUse" x="0" y="0" width="130" height="130">
+                <circle cx="65" cy="65" r={R} fill="none" stroke="#fff" stroke-width="12" class="valeur"
+                  style={{ strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }} transform="rotate(-90 65 65)" />
+              </mask>
+            </defs>
+            {/* rayures orange en rayons, vers le centre du cercle */}
+            <circle cx="65" cy="65" r={R} fill="none" mask={`url(#${motif})`}
+              style={{ stroke: 'var(--orange)', strokeWidth: 12, strokeDasharray: `${(C / 40) * 0.4} ${(C / 40) * 0.6}` }} transform="rotate(-90 65 65)" />
+          </>
+        )}
         <text x="65" y="66" class="val" style={{ fill: couleur }}>{n ? `${pc} %` : '—'}</text>
         <text x="65" y="90" class="sub">{ok} / {n}</text>
       </svg>
