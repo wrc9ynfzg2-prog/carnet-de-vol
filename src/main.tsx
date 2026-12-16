@@ -113,6 +113,18 @@ async function migrations() {
     if (av.length) await putMany('aeronefs', av);
     localStorage.setItem('migr-sans-marine', '1');
   }
+  // Un seul PA32 : F-HUPE. Les vols saisis « FHUPE » (ou autre graphie) passent sur F-HUPE et la graphie est retirée (pilote, 2026-12-16)
+  if (!localStorage.getItem('migr-fhupe') && list<Aeronef>('aeronefs').length) {
+    const n = (s: string) => (s || '').toUpperCase().replace(/[\s-]/g, '');
+    const autres = list<Aeronef>('aeronefs').filter((a) => a.id !== 'F-HUPE' && n(a.id) === 'FHUPE');
+    const vs = list<Vol>('vols').filter((v) => v.immat && v.immat !== 'F-HUPE' && n(v.immat) === 'FHUPE');
+    const bon = get<Aeronef>('aeronefs', 'F-HUPE');
+    const type = bon?.typeCode || autres[0]?.typeCode || vs[0]?.typeCode || '';
+    if (!bon && type) await put('aeronefs', { ...(autres[0] || { exploitant: '' }), id: 'F-HUPE', updatedAt: Date.now(), typeCode: type, deleted: undefined } as Aeronef);
+    if (vs.length) await putMany('vols', vs.map((v) => ({ ...v, immat: 'F-HUPE', typeCode: type || v.typeCode })));
+    for (const a of autres) await remove('aeronefs', a.id);
+    localStorage.setItem('migr-fhupe', '1');
+  }
   if (!localStorage.getItem('migr-dec2')) {
     const maj: Vol[] = [];
     for (const v of list<Vol>('vols'))
