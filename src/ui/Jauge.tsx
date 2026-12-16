@@ -73,7 +73,8 @@ export function JaugeHeures({ titre, periode, vol, limite }: { titre: string; pe
     const t = setTimeout(() => setAffiche(pc), 60);
     return () => clearTimeout(t);
   }, [pc]);
-  const couleur = pc >= 30 ? 'var(--vert)' : pc >= 10 ? 'var(--orange)' : 'var(--rouge)';
+  // Orange à 15 h de la limite, rouge une fois la limite dépassée (pilote, 2026-12-16)
+  const couleur = reste < 0 ? 'var(--rouge)' : reste < 15 * 60 ? 'var(--orange)' : 'var(--vert)';
   const h = (m: number) => `${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
   return (
     <div class="jauge">

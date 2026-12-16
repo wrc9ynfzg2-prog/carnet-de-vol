@@ -343,7 +343,7 @@ export function alertesExperience(j = today()): Alerte[] {
   if (reglages().profilMarine.actif) for (const p of heuresPeriodes(j)) {
     const reste = p.limite * 60 - p.vol;
     out.push({
-      id: 'lim-' + p.id, groupe: 'Limites d\'heures de vol', niveau: reste < 0 ? 'rouge' : reste < p.limite * 6 ? 'orange' : 'vert',
+      id: 'lim-' + p.id, groupe: 'Limites d\'heures de vol', niveau: reste < 0 ? 'rouge' : reste < 15 * 60 ? 'orange' : 'vert',
       titre: `Limite de ${p.limite} h par ${p.id === 'annee' ? 'an' : p.id}`,
       detail: `${hm(p.vol, '0:00')} militaires volées (${p.periode}), ` + (reste >= 0 ? `${hm(reste, '0:00')} restantes.` : `limite dépassée de ${hm(-reste, '0:00')}.`),
     });
