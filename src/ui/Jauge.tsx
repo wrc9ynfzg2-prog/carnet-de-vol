@@ -84,8 +84,9 @@ export function JaugeHeures({ titre, periode, vol, limite }: { titre: string; pe
           style={{ stroke: couleur, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - affiche / 100)}` }}
           transform="rotate(-90 65 65)"
         />
-        <text x="65" y="62" class="val" style={{ fill: couleur, fontSize: '20px' }}>{reste >= 0 ? h(reste) : '-' + h(reste)}</text>
-        <text x="65" y="84" class="sub">{reste >= 0 ? 'restantes' : 'de dépassement'}</text>
+        {/* Au centre : heures effectuées en gros, heures restantes avant la limite en dessous (pilote, 2026-12-16) */}
+        <text x="65" y="58" class="val" style={{ fill: couleur, fontSize: '22px' }}>{h(vol)}</text>
+        <text x="65" y="80" class="sub">{reste >= 0 ? `reste ${h(reste)}` : `dépassé de ${h(reste)}`}</text>
       </svg>
       <div class="jt">{titre}</div>
       <div class="jd">{periode} : {h(vol)} militaires sur {limite} h</div>
