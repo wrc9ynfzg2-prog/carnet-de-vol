@@ -7,6 +7,7 @@ import { list, put, remove, get } from '../store';
 import { Chrono, newId, hm, dateFr } from '../model';
 import { adProche, loadAerodromes } from '../aero';
 import { volDepuisChrono } from './FormVol';
+import { terminerRaccourci } from '../sync';
 
 const hhmm = (iso: string) => iso.slice(11, 16);
 const minutes = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000));
@@ -54,6 +55,7 @@ export function ChronoVol() {
     if (!enCours) return;
     await put('chronos', { ...enCours, fin: new Date().toISOString() } as Chrono);
     terrain(enCours.id, 'arr');
+    terminerRaccourci(enCours.id);
   }
 
   return (

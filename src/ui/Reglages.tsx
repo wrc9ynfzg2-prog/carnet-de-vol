@@ -6,7 +6,8 @@ import { Reglages as R, Vol, TypeAvion, Aeronef, Terrain, Report, CATEGORIES, RE
 import { TypeFields, proches } from './FormVol';
 import { Version } from './App';
 import { importerJson } from '../sauvegarde';
-import { etat, onSync, connexion, motDePasseOublie, deconnexion, synchroniser, enregistrerConfig, configFirebase } from '../sync';
+import { etat, onSync, connexion, motDePasseOublie, deconnexion, synchroniser, enregistrerConfig, configFirebase, infosRaccourci } from '../sync';
+import { textesRaccourci } from '../raccourci';
 
 const SECTIONS: [string, string][] = [
   ['identite', 'Identité et licence'],
@@ -18,6 +19,7 @@ const SECTIONS: [string, string][] = [
   ['terrains', 'Terrains personnels'],
   ['reports', 'Reports des carnets papier'],
   ['sync', 'Synchronisation iPhone / iPad'],
+  ['raccourci', 'Raccourci iPhone (début / fin de vol)'],
   ['sauvegarde', 'Import et sauvegarde'],
 ];
 
@@ -43,6 +45,7 @@ export function Reglages({ section }: { section?: string }) {
       {section === 'terrains' && <Terrains />}
       {section === 'reports' && <Reports />}
       {section === 'sync' && <Sync />}
+      {section === 'raccourci' && <Raccourci />}
       {section === 'sauvegarde' && <Sauvegarde />}
     </div>
   );
@@ -358,3 +361,87 @@ function AnnulerImport() {
   );
 }
 export { get };
+
+// Raccourci iPhone (app Raccourcis d'Apple) : un seul bouton qui démarre puis arrête un vol, sans ouvrir le carnet.
+function Copier({ label, valeur, secret }: { label: string; valeur: string; secret?: boolean }) {
+  const [vu, setVu] = useState(!secret);
+  const [ok, setOk] = useState(false);
+  async function copier() {
+    try { await navigator.clipboard.writeText(valeur); setOk(true); setTimeout(() => setOk(false), 1500); } catch { setVu(true); }
+  }
+  return (
+    <div class="copier">
+      <div class="lbl">{label}</div>
+      <div class="copier-ligne">
+        <code>{vu ? valeur : '••••••••••••'}</code>
+        <button class="btn small" onClick={copier}>{ok ? 'Copié ✓' : 'Copier'}</button>
+        {secret && !vu && <button class="btn small" onClick={() => setVu(true)}>Afficher</button>}
+      </div>
+    </div>
+  );
+}
+
+function Raccourci() {
+  const [, setS] = useState(0);
+  useEffect(() => onSync(() => setS((x) => x + 1)), []);
+  const i = infosRaccourci();
+  if (!i)
+    return (
+      <Card title="Connexion nécessaire">
+        <p>Le raccourci envoie les vols à la synchronisation. Connectez-vous d'abord dans <a href="#/reglages/sync">Réglages › Synchronisation</a>, puis revenez ici.</p>
+      </Card>
+    );
+  return <RaccourciContenu i={i} />;
+}
+export function RaccourciContenu({ i }: { i: { apiKey: string; projectId: string; uid: string; refreshToken: string } }) {
+  const t = textesRaccourci(i);
+  return (
+    <>
+      <Card title="Principe">
+        <p>Un seul raccourci « Vol » : le 1er appui démarre un vol (heure UTC et position GPS), l'appui suivant l'arrête. Une notification confirme à chaque fois. Le vol arrive ensuite dans <b>Vols enregistrés à compléter</b> sur l'accueil, sur l'iPhone comme sur l'iPad.</p>
+        <p class="hint">Le jeton ci-dessous donne accès à votre carnet : il reste dans le raccourci, sur votre iPhone. Changer votre mot de passe le désactive.</p>
+      </Card>
+      <Card title="Valeurs à copier">
+        <Copier label="1 · Adresse du jeton" valeur={t.urlJeton} />
+        <Copier label="2 · Jeton (refresh_token)" valeur={i.refreshToken} secret />
+        <Copier label="3 · Adresse de l'état" valeur={t.urlEtat} />
+        <Copier label="4 · Adresse d'envoi" valeur={t.urlCommit} />
+        <Copier label="5 · Texte « Fin de vol »" valeur={t.jsonFin} />
+        <Copier label="6 · Texte « Début de vol »" valeur={t.jsonDebut} />
+      </Card>
+      <Card title="Créer le raccourci (app Raccourcis, bouton +)">
+        <ol class="etapes">
+          <li><b>Obtenir le contenu de l'URL</b> : URL = valeur 1. Afficher plus : Méthode <b>POST</b>, Corps de la requête <b>Formulaire</b>, deux champs texte : <code>grant_type</code> = <code>refresh_token</code> et <code>refresh_token</code> = valeur 2.</li>
+          <li><b>Obtenir la valeur du dictionnaire</b> : clé <code>id_token</code>. Puis <b>Définir la variable</b> <code>Jeton</code>.</li>
+          <li><b>Obtenir le contenu de l'URL</b> : URL = valeur 3, Méthode <b>GET</b>, En-têtes : <code>Authorization</code> = <code>Bearer </code> suivi de la variable <i>Jeton</i>.</li>
+          <li><b>Obtenir la valeur du dictionnaire</b> : clé <code>fields.encours.stringValue</code>. Puis <b>Définir la variable</b> <code>EnCours</code>.</li>
+          <li><b>Obtenir la position actuelle</b>.</li>
+          <li><b>Si</b> <i>EnCours</i> <b>a une valeur</b> :
+            <ul>
+              <li><b>Texte</b> : coller la valeur 5, puis remplacer <code>⟦EnCours⟧</code> par la variable <i>EnCours</i>, <code>⟦Latitude⟧</code> et <code>⟦Longitude⟧</code> par <i>Position actuelle</i> (toucher la variable pour choisir Latitude ou Longitude).</li>
+              <li><b>Obtenir le contenu de l'URL</b> : URL = valeur 4, Méthode <b>POST</b>, En-têtes <code>Authorization</code> = <code>Bearer </code> + <i>Jeton</i> et <code>Content-Type</code> = <code>application/json</code>, Corps de la requête <b>Fichier</b> = <i>Texte</i>.</li>
+              <li><b>Afficher une notification</b> : « Fin de vol enregistrée ».</li>
+            </ul>
+          </li>
+          <li><b>Sinon</b> :
+            <ul>
+              <li><b>Formater la date</b> : <i>Date actuelle</i>, format <b>Personnalisé</b> <code>yyyyMMddHHmmss</code>.</li>
+              <li><b>Texte</b> : coller la valeur 6, remplacer les deux <code>⟦ID⟧</code> par <i>Date formatée</i>, <code>⟦Latitude⟧</code> et <code>⟦Longitude⟧</code> par <i>Position actuelle</i>.</li>
+              <li><b>Obtenir le contenu de l'URL</b> : comme ci-dessus (valeur 4, POST, mêmes en-têtes, Corps Fichier = <i>Texte</i>).</li>
+              <li><b>Afficher une notification</b> : « Début de vol enregistré ».</li>
+            </ul>
+          </li>
+          <li>Nommer le raccourci <b>Vol</b> et choisir une icône (avion).</li>
+        </ol>
+      </Card>
+      <Card title="Le placer">
+        <ul>
+          <li><b>Écran d'accueil</b> : dans Raccourcis, appui long sur « Vol » › Partager › Sur l'écran d'accueil.</li>
+          <li><b>Écran verrouillé</b> (iOS 18) : appui long sur l'écran verrouillé › Personnaliser › Écran verrouillé › toucher la lampe ou l'appareil photo › Raccourci › Vol.</li>
+          <li><b>Centre de contrôle</b> ou <b>bouton Action</b> : même principe, choisir Raccourci › Vol.</li>
+        </ul>
+        <p class="hint">Au 1er appui, l'iPhone demande l'accès à la position et aux adresses Google (securetoken et firestore) : répondre Toujours autoriser.</p>
+      </Card>
+    </>
+  );
+}

@@ -3,9 +3,11 @@
 // tout ce qui a changé côté serveur depuis la dernière synchro. En cas de conflit, la version la plus récente gagne.
 import { initializeApp, FirebaseApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut, Auth, User, setPersistence, indexedDBLocalPersistence } from 'firebase/auth';
-import { getFirestore, collection, doc, writeBatch, getDocs, query, where, orderBy, Firestore } from 'firebase/firestore/lite';
-import { COLLECTIONS, Collection } from './model';
-import { getDirty, setMeta, getMeta, mem, putMany, setOnLocalChange } from './store';
+import { getFirestore, collection, doc, writeBatch, getDocs, query, where, orderBy, Firestore, setDoc, deleteDoc, serverTimestamp, deleteField } from 'firebase/firestore/lite';
+import { COLLECTIONS, Collection, Chrono } from './model';
+import { getDirty, setMeta, getMeta, mem, putMany, setOnLocalChange, get, put } from './store';
+import { chronoDepuisRaccourci, memeChrono } from './raccourci';
+import { loadAerodromes } from './aero';
 import { FIREBASE_CONFIG } from './firebase-config';
 
 export interface EtatSync {
@@ -139,6 +141,8 @@ export function synchroniser(): Promise<void> {
         last[c] = max;
       }
       await setMeta('lastPull', last);
+      // 3. Vols démarrés / arrêtés avec le raccourci iPhone
+      await importerRaccourcis(base);
       await setMeta('lastSyncAt', Date.now());
       const d = await getDirty();
       maj({ derniere: Date.now(), enAttente: Object.values(d).reduce((a, b) => a + b.length, 0) });
@@ -150,4 +154,39 @@ export function synchroniser(): Promise<void> {
     }
   })();
   return enCours;
+}
+
+// Raccourci iPhone : documents users/{uid}/raccourcis/{id} → enregistrements « chronos ».
+// Un vol terminé est retiré de la liste du raccourci une fois repris dans le carnet.
+async function importerRaccourcis(base: string) {
+  const snap = await getDocs(collection(fs!, base, 'raccourcis'));
+  let aero = false;
+  for (const d of snap.docs) {
+    if (d.id === 'etat') continue;
+    const x = d.data();
+    if (!aero) { await loadAerodromes(); aero = true; }
+    const loc = get<Chrono>('chronos', 'rac-' + d.id);
+    if (loc?.deleted) { if (x.fin) await deleteDoc(d.ref); continue; }
+    const c = chronoDepuisRaccourci(d.id, x, loc);
+    if (!c) continue;
+    if (!loc || !memeChrono(loc, c)) await put('chronos', c);
+    if (c.fin && x.fin) await deleteDoc(d.ref);
+  }
+}
+
+// Vol démarré avec le raccourci et arrêté dans le carnet : on prévient le raccourci (le prochain appui redémarrera un vol)
+export async function terminerRaccourci(chronoId: string) {
+  if (!fs || !user || !chronoId.startsWith('rac-')) return;
+  const base = `users/${user.uid}`;
+  try {
+    await setDoc(doc(fs, base, 'raccourcis', chronoId.slice(4)), { fin: serverTimestamp() }, { merge: true });
+    await setDoc(doc(fs, base, 'raccourcis', 'etat'), { encours: deleteField() }, { merge: true });
+  } catch {}
+}
+
+// Valeurs à copier dans le raccourci (Réglages > Raccourci iPhone)
+export function infosRaccourci() {
+  const cfg = configFirebase();
+  if (!user || !cfg) return null;
+  return { apiKey: cfg.apiKey as string, projectId: cfg.projectId as string, uid: user.uid, refreshToken: user.refreshToken };
 }

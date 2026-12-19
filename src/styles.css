@@ -406,3 +406,11 @@ table.stats.detail .hbar { margin-top: 3px; }
 .chrono-titre { font-size: 15px; margin: 16px 0 6px; }
 .chrono-liste { list-style: none; margin: 0; padding: 0; }
 .chrono-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+
+/* Réglages > Raccourci iPhone */
+.copier { margin: 0 0 12px; }
+.copier .lbl { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.copier-ligne { display: flex; gap: 8px; align-items: flex-start; }
+.copier-ligne code { flex: 1; min-width: 0; font-size: 12px; word-break: break-all; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-height: 4.5em; overflow: hidden; }
+.etapes li { margin-bottom: 8px; }
+.etapes ul { margin-top: 6px; }
