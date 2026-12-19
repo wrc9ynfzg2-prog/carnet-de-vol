@@ -3,7 +3,7 @@
 // tout ce qui a changé côté serveur depuis la dernière synchro. En cas de conflit, la version la plus récente gagne.
 import { initializeApp, FirebaseApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut, Auth, User, setPersistence, indexedDBLocalPersistence } from 'firebase/auth';
-import { getFirestore, collection, doc, writeBatch, getDocs, query, where, orderBy, Firestore, setDoc, deleteDoc, serverTimestamp, deleteField } from 'firebase/firestore/lite';
+import { getFirestore, collection, doc, writeBatch, getDocs, query, where, orderBy, Firestore, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore/lite';
 import { COLLECTIONS, Collection, Chrono } from './model';
 import { getDirty, setMeta, getMeta, mem, putMany, setOnLocalChange, get, put } from './store';
 import { chronoDepuisRaccourci, memeChrono } from './raccourci';
@@ -160,6 +160,9 @@ export function synchroniser(): Promise<void> {
 // Un vol terminé est retiré de la liste du raccourci une fois repris dans le carnet.
 async function importerRaccourcis(base: string) {
   const snap = await getDocs(collection(fs!, base, 'raccourcis'));
+  // Le raccourci lit etat.encours : le document doit exister avec ce champ dès le 1er appui
+  const etatDoc = snap.docs.find((d) => d.id === 'etat');
+  if (!etatDoc || typeof etatDoc.data().encours !== 'string') await setDoc(doc(fs!, base, 'raccourcis', 'etat'), { encours: '' }, { merge: true });
   let aero = false;
   for (const d of snap.docs) {
     if (d.id === 'etat') continue;
@@ -180,7 +183,7 @@ export async function terminerRaccourci(chronoId: string) {
   const base = `users/${user.uid}`;
   try {
     await setDoc(doc(fs, base, 'raccourcis', chronoId.slice(4)), { fin: serverTimestamp() }, { merge: true });
-    await setDoc(doc(fs, base, 'raccourcis', 'etat'), { encours: deleteField() }, { merge: true });
+    await setDoc(doc(fs, base, 'raccourcis', 'etat'), { encours: '' }, { merge: true });
   } catch {}
 }
 
