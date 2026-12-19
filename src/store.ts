@@ -2,7 +2,7 @@
 import { Base, Collection, COLLECTIONS, Reglages, defaultReglages, Journal, Vol, Seance } from './model';
 
 const DB_NAME = 'carnet-de-vol';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2 : collection « chronos »
 
 type Mem = Record<Collection, Map<string, any>>;
 export const mem: Mem = Object.fromEntries(COLLECTIONS.map((c) => [c, new Map()])) as Mem;

@@ -30,6 +30,15 @@ export interface Base {
   deleted?: boolean;
 }
 
+// Vol enregistré avec le bouton Démarrer / Arrêter (2026-12-19) : heures UTC et position GPS, à compléter ensuite en vrai vol.
+export interface Chrono extends Base {
+  debut: string; // ISO UTC
+  fin?: string;
+  depLat?: number; depLon?: number; dep?: string;
+  arrLat?: number; arrLon?: number; arr?: string;
+  volId?: string; // vol créé à partir de cet enregistrement
+}
+
 export interface Journal {
   at: string; // ISO
   action: 'création' | 'modification' | 'import' | 'suppression';
@@ -249,8 +258,8 @@ export interface ActionPerso {
   mois: number;
 }
 
-export type Collection = 'vols' | 'seances' | 'types' | 'aeronefs' | 'terrains' | 'reports' | 'qualifs' | 'realisations' | 'reglages';
-export const COLLECTIONS: Collection[] = ['vols', 'seances', 'types', 'aeronefs', 'terrains', 'reports', 'qualifs', 'realisations', 'reglages'];
+export type Collection = 'vols' | 'seances' | 'types' | 'aeronefs' | 'terrains' | 'reports' | 'qualifs' | 'realisations' | 'reglages' | 'chronos';
+export const COLLECTIONS: Collection[] = ['vols', 'seances', 'types', 'aeronefs', 'terrains', 'reports', 'qualifs', 'realisations', 'reglages', 'chronos'];
 
 export function emptyFn(): Record<Fonction, number> {
   return { pic: 0, spic: 0, picus: 0, copi: 0, dual: 0, instr: 0 };

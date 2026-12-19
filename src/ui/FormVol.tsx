@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Field, HmInput, TimeInput, NumInput, Select, Card, Toggle, go, useMedia } from './kit';
 import { get, list, put, remove, saveWithJournal, reglages } from '../store';
-import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr, itineraire, Escale, escaleVide, sansEscales, avecEscales, Approche } from '../model';
+import { Vol, newVol, TypeAvion, Aeronef, CATEGORIES, REGIMES, FONCTIONS, Fonction, Categorie, Regime, diffTimes, hm, fnTotal, emptyFn, newId, dateFr, itineraire, Escale, escaleVide, sansEscales, avecEscales, Approche, Chrono } from '../model';
 import { calcNuit, calcNuitItin, nuitAero, searchAd, findAd, Ad } from '../aero';
 import { actionsSuivies, ActionPeriodique, classeApproche } from '../alertes';
 
@@ -15,6 +15,11 @@ function actionActive(a: ActionPeriodique) {
 
 // Brouillon de nouveau vol mémorisé pour « Vol suivant »
 let modele: Partial<Vol> | null = null;
+// Vol à compléter depuis un enregistrement Démarrer / Arrêter : champs à appliquer comme une saisie (total, nuit, fonctions recalculés)
+let depuisChrono: { champs: Partial<Vol>; id: string } | null = null;
+export function volDepuisChrono(champs: Partial<Vol>, id: string) {
+  depuisChrono = { champs, id };
+}
 
 export function FormVol({ id }: { id: string }) {
   const existant = id && id !== 'nouveau' ? get<Vol>('vols', id) : undefined;
@@ -34,6 +39,7 @@ export function FormVol({ id }: { id: string }) {
     return n;
   });
   const nouveau = !existant;
+  const [chrono] = useState(() => { const c = nouveau ? depuisChrono : null; depuisChrono = null; return c; });
   const fnActives = (Object.keys(v.fn) as Fonction[]).filter((k) => v.fn[k] > 0);
   const [fnMode, setFnMode] = useState<Fonction | 'split'>(() => (fnActives.length === 0 ? 'pic' : fnActives.length === 1 && v.fn[fnActives[0]] === v.total ? fnActives[0] : 'split'));
   // Nuit/jour recalculés à chaque changement d'heures, de date ou de terrains, sauf si le pilote les a modifiés à la main.
@@ -139,6 +145,9 @@ export function FormVol({ id }: { id: string }) {
   if (v.ifr > v.total) erreurs.push('Le temps IFR dépasse le temps total.');
   (v.etapes || []).forEach((e, i) => { if (!e.code) erreurs.push(`Escale ${i + 1} : terrain manquant (elle ne sera pas enregistrée).`); });
 
+  // Champs repris d'un vol enregistré (Démarrer / Arrêter), appliqués comme une saisie pour recalculer total, nuit et fonctions
+  useEffect(() => { if (chrono) maj(chrono.champs); }, []);
+
   async function enregistrer(suite = false) {
     // Escale sans aucun compteur saisi : 1 atterrissage et 1 décollage de jour par défaut (un 0 choisi à la main est respecté)
     const etapes = (v.etapes || []).map((e) => ({ ...e, code: e.code.toUpperCase().trim() })).filter((e) => e.code)
@@ -148,6 +157,7 @@ export function FormVol({ id }: { id: string }) {
     if (connu && connu.typeCode && out.typeCode !== connu.typeCode) out.typeCode = connu.typeCode;
     if (out.immat && out.typeCode && !connu) await put('aeronefs', { id: out.immat, updatedAt: 0, typeCode: out.typeCode, exploitant: '' } as Aeronef);
     await saveWithJournal('vols', out);
+    if (chrono) { const c = get<Chrono>('chronos', chrono.id); if (c) await put('chronos', { ...c, volId: out.id } as Chrono); }
     if (suite) {
       modele = { date: out.date, dep: out.arr, immat: out.immat, typeCode: out.typeCode, categorie: out.categorie, regime: out.regime, affectation: out.affectation, cdb: out.cdb, depTime: '', arrTime: '' };
       go('/vol/nouveau?' + Date.now());

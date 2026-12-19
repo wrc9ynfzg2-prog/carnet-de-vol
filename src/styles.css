@@ -398,3 +398,11 @@ table.stats.detail .hbar { margin-top: 3px; }
   .resultat .big { font-size: 36px; margin: 2px 0 0; }
 }
 .grid > .field.wide { grid-column: 1 / -1; }
+
+/* Bouton Démarrer / Arrêter un vol */
+.chrono { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.chrono .btn { flex: none; }
+.chrono-temps { font-size: 30px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.chrono-titre { font-size: 15px; margin: 16px 0 6px; }
+.chrono-liste { list-style: none; margin: 0; padding: 0; }
+.chrono-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }

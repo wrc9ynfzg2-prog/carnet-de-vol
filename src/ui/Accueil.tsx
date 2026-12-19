@@ -6,6 +6,7 @@ import { Jauge, JaugeNormeA } from './Jauge';
 import { Categorie, hm, Seance, Vol, addMonths, today } from '../model';
 import type { Alerte } from '../alertes';
 import { LigneVol } from './ListeVols';
+import { ChronoVol } from './Chrono';
 
 export function Accueil() {
   const vols = volsTries();
@@ -78,6 +79,7 @@ export function Accueil() {
   return (
       <div class="page">
         <h1>Carnet de vol</h1>
+        <ChronoVol />
         <div class={jauges ? 'acc-haut' : ''}>
           <section class="card grand-total">
             <div class="gt-l">Total des heures de vol</div>

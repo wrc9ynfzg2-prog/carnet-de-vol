@@ -58,6 +58,18 @@ export function searchAd(q: string, max = 8): Ad[] {
   return out.slice(0, max);
 }
 
+// Terrain le plus proche d'une position GPS (terrains personnels compris), à moins de 5 NM
+export function adProche(lat: number, lon: number, maxNm = 5): Ad | undefined {
+  let best: Ad | undefined, bd = Infinity;
+  const d = (a: { lat: number; lon: number }) => {
+    const x = (a.lon - lon) * Math.cos(((a.lat + lat) / 2) * (Math.PI / 180)), y = a.lat - lat;
+    return Math.sqrt(x * x + y * y) * 60;
+  };
+  for (const t of list<Terrain>('terrains')) { const v = d(t); if (v < bd) { bd = v; best = { code: t.id, nom: t.nom, lat: t.lat, lon: t.lon, pays: t.pays }; } }
+  if (base) for (const a of base.values()) { const v = d(a); if (v < bd) { bd = v; best = a; } }
+  return bd <= maxNm ? best : undefined;
+}
+
 const RAD = Math.PI / 180;
 function sunAlt(t: Date, lat: number, lon: number) {
   return SunCalc.getPosition(t, lat, lon).altitude / RAD;
