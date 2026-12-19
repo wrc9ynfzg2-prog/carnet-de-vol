@@ -162,7 +162,8 @@ async function importerRaccourcis(base: string) {
   const snap = await getDocs(collection(fs!, base, 'raccourcis'));
   // Le raccourci lit etat.encours : le document doit exister avec ce champ dès le 1er appui
   const etatDoc = snap.docs.find((d) => d.id === 'etat');
-  if (!etatDoc || typeof etatDoc.data().encours !== 'string') await setDoc(doc(fs!, base, 'raccourcis', 'etat'), { encours: '' }, { merge: true });
+  const ec = etatDoc?.data().encours;
+  if (typeof ec !== 'string' || ec === '') await setDoc(doc(fs!, base, 'raccourcis', 'etat'), { encours: 'non' }, { merge: true });
   let aero = false;
   for (const d of snap.docs) {
     if (d.id === 'etat') continue;
@@ -183,7 +184,7 @@ export async function terminerRaccourci(chronoId: string) {
   const base = `users/${user.uid}`;
   try {
     await setDoc(doc(fs, base, 'raccourcis', chronoId.slice(4)), { fin: serverTimestamp() }, { merge: true });
-    await setDoc(doc(fs, base, 'raccourcis', 'etat'), { encours: '' }, { merge: true });
+    await setDoc(doc(fs, base, 'raccourcis', 'etat'), { encours: 'non' }, { merge: true });
   } catch {}
 }
 

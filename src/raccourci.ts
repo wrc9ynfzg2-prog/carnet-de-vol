@@ -1,7 +1,7 @@
 // Raccourci iPhone « Vol » (pilote, 2026-12-19) : un seul bouton démarre puis arrête un vol.
 // Le raccourci écrit directement dans Firestore (API REST) : users/{uid}/raccourcis/{id} avec debut/fin (heure du serveur)
-// et la position GPS en texte ; users/{uid}/raccourcis/etat.encours = id du vol en cours, "" sinon
-// (le champ doit toujours exister : l'app Raccourcis s'arrête sur une clé absente).
+// et la position GPS en texte ; users/{uid}/raccourcis/etat.encours = id du vol en cours, « non » sinon
+// (le champ doit toujours exister : l'app Raccourcis s'arrête sur une clé absente, et un texte vide compte comme « une valeur »).
 // Le carnet transforme ensuite ces documents en enregistrements « chronos » (vols à compléter).
 import { Chrono } from './model';
 import { adProche } from './aero';
@@ -48,6 +48,6 @@ export function textesRaccourci(i: { apiKey: string; projectId: string; uid: str
     urlEtat: `https://firestore.googleapis.com/v1/${docs}/raccourcis/etat`,
     urlCommit: `https://firestore.googleapis.com/v1/projects/${i.projectId}/databases/(default)/documents:commit`,
     jsonDebut: `{"writes":[{"update":{"name":"${docs}/raccourcis/⟦ID⟧","fields":{"depLat":{"stringValue":"⟦Latitude⟧"},"depLon":{"stringValue":"⟦Longitude⟧"}}},"updateTransforms":[{"fieldPath":"debut","setToServerValue":"REQUEST_TIME"}]},{"update":{"name":"${docs}/raccourcis/etat","fields":{"encours":{"stringValue":"⟦ID⟧"}}}}]}`,
-    jsonFin: `{"writes":[{"update":{"name":"${docs}/raccourcis/⟦EnCours⟧","fields":{"arrLat":{"stringValue":"⟦Latitude⟧"},"arrLon":{"stringValue":"⟦Longitude⟧"}}},"updateMask":{"fieldPaths":["arrLat","arrLon"]},"updateTransforms":[{"fieldPath":"fin","setToServerValue":"REQUEST_TIME"}]},{"update":{"name":"${docs}/raccourcis/etat","fields":{"encours":{"stringValue":""}}}}]}`,
+    jsonFin: `{"writes":[{"update":{"name":"${docs}/raccourcis/⟦EnCours⟧","fields":{"arrLat":{"stringValue":"⟦Latitude⟧"},"arrLon":{"stringValue":"⟦Longitude⟧"}}},"updateMask":{"fieldPaths":["arrLat","arrLon"]},"updateTransforms":[{"fieldPath":"fin","setToServerValue":"REQUEST_TIME"}]},{"update":{"name":"${docs}/raccourcis/etat","fields":{"encours":{"stringValue":"non"}}}}]}`,
   };
 }

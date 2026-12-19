@@ -416,7 +416,8 @@ export function RaccourciContenu({ i }: { i: { apiKey: string; projectId: string
           <li><b>Obtenir le contenu de l'URL</b> : URL = valeur 3, Méthode <b>GET</b>, En-têtes : <code>Authorization</code> = <code>Bearer </code> suivi de la variable <i>Jeton</i>.</li>
           <li><b>Obtenir la valeur du dictionnaire</b> : clé <code>fields.encours.stringValue</code>. Puis <b>Définir la variable</b> <code>EnCours</code>.</li>
           <li><b>Obtenir la position actuelle</b>.</li>
-          <li><b>Si</b> <i>EnCours</i> <b>possède n'importe quelle valeur</b> :
+          <li><b>Texte</b> : insérer seulement la variable <i>EnCours</i> (pour pouvoir la comparer).</li>
+          <li><b>Si</b> <i>Texte</i> <b>n'est pas</b> <code>non</code> :
             <ul>
               <li><b>Texte</b> : coller la valeur 5, puis remplacer <code>⟦EnCours⟧</code> par la variable <i>EnCours</i>, <code>⟦Latitude⟧</code> et <code>⟦Longitude⟧</code> par <i>Position actuelle</i> (toucher la variable pour choisir Latitude ou Longitude).</li>
               <li><b>Obtenir le contenu de l'URL</b> : URL = valeur 4, Méthode <b>POST</b>, En-têtes <code>Authorization</code> = <code>Bearer </code> + <i>Jeton</i> et <code>Content-Type</code> = <code>application/json</code>, Corps de la requête <b>Fichier</b> = <i>Texte</i>.</li>
