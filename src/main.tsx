@@ -169,6 +169,8 @@ async function migrations() {
   if (!get('qualifs', 'q-cessan')) await put('qualifs', { ...mil, id: 'q-cessan', nom: 'CESSAN', code: 'CESSAN', validiteMois: 60, notes: '5 ans, principe de fin d\'année' } as Qualif);
   if (!get('qualifs', 'q-piscine')) await put('qualifs', { ...mil, id: 'q-piscine', nom: 'Refresh piscine', code: 'PISCINE', validiteMois: 12, renouveleePar: 'CESSAN', notes: '1 an, principe de fin d\'année, renouvelé par chaque CESSAN' } as Qualif);
   { const q = get<Qualif>('qualifs', 'q-piscine'); if (q && q.renouveleePar === undefined) await put('qualifs', { ...q, renouveleePar: 'CESSAN' } as Qualif); }
+  // Trousse de secours : échéance saisie à chaque nouvelle trousse (pas de durée fixe) ; 1re trousse au 31/12/2026 (pilote, 2026-12-19)
+  if (!get('qualifs', 'q-trousse')) await put('qualifs', { updatedAt: 0, regime: 'militaire', cadre: 'militaire', mode: 'echeance', delivrance: '', echeance: '2026-12-31', preavis: [60, 30], id: 'q-trousse', nom: 'Trousse de secours', code: 'TROUSSE', notes: 'échéance à saisir à chaque nouvelle trousse' } as Qualif);
   // Date de dernière visite reprise de la classe 1 tant qu'aucune date n'a été saisie
   for (const id of ['q-cempn', 'q-vsu']) {
     const q = get<Qualif>('qualifs', id);
