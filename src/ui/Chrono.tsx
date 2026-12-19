@@ -67,10 +67,7 @@ export function ChronoVol() {
           <button class="btn danger" onClick={arreter}>Arrêter le vol</button>
         </div>
       ) : (
-        <div class="chrono">
-          <div class="muted">Note l'heure UTC et le terrain (GPS) au départ puis à l'arrivée. Le vol se complète ensuite.</div>
-          <button class="btn primary" onClick={demarrer}>Démarrer un vol</button>
-        </div>
+        <button class="btn primary" onClick={demarrer}>Démarrer un vol</button>
       )}
       {aFaire.length > 0 && (
         <>
